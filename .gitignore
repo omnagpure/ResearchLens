@@ -1,0 +1,25 @@
+# Local credentials and configuration
+.env
+.env.*
+!.env.example
+.dev.vars*
+*.pem
+*.key
+.wrangler/
+
+# Reader content and derived data
+*.[pP][dD][fF]
+uploads/
+extracts/
+data/
+indexes/
+embeddings/
+*.sqlite*
+*.log
+
+# Dependencies, local experiments and build output
+node_modules/
+dist/
+.cache/
+tmp/
+.phase1-tools/
