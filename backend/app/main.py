@@ -3,15 +3,37 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from . import answers, ingestion, retrieval
 from .config import settings
 
 app = FastAPI(title="ResearchLens")
+app.include_router(ingestion.router)
+app.include_router(retrieval.router)
+app.include_router(answers.router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings().frontend_origin],
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type", "X-ResearchLens-Consent"],
 )
+
+
+@app.middleware("http")
+async def request_limits(request: Request, call_next):
+    # The PDF endpoint reads its stream with a separate 10 MiB cap. JSON
+    # bodies are buffered by FastAPI, so bound them before parsing.
+    limits = {"/api/search": 7 * 1024 * 1024, "/api/answer": 32768, "/api/forget": 1024}
+    limit = limits.get(request.url.path)
+    if request.method == "POST" and limit:
+        size = request.headers.get("content-length", "")
+        if not size.isdecimal() or len(size) > 10:
+            return JSONResponse({"detail": "Content length required."}, status_code=411)
+        if int(size) > limit:
+            return JSONResponse({"detail": "Request too large."}, status_code=413)
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.exception_handler(RequestValidationError)

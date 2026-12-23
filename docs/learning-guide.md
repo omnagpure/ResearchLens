@@ -3,3 +3,25 @@
 ## Phase 1 · Boundaries
 
 Start with [the API](../backend/app/main.py) and [the reader](../frontend/src/main.tsx). Vite proxies browser requests to FastAPI during development. The health endpoint reports configuration flags without returning credentials. Python owns the retrieval and answer logic. The browser owns the files, selection and original page view. See the [architecture](phase-1.md) for the intended data flow.
+
+## Phase 2 · Following a passage
+
+[PyMuPDF](../backend/app/ingestion.py) reads words in the PDF's internal order. The extractor inserts spaces and groups words into passages of up to 900 Unicode code points on one page. Offsets refer to this normalized Python string. A code point can occupy two JavaScript UTF-16 units, so the reader uses the returned text and geometry directly. Each line rectangle is rotated into the displayed orientation and divided by page dimensions.
+
+[IndexedDB](../frontend/src/library.ts) saves each File with its extraction and random ID. Restoring the library reads those records locally and opens each original in PDF.js. PDFs with identical names remain separate. Textless pages need OCR and reading order depends on how the PDF was authored.
+
+## Phase 3 · Ranking
+
+[Search](../frontend/src/Search.tsx) sends only selected passages to [FastAPI](../backend/app/retrieval.py). FastAPI filters IDs again. BM25 computes term frequencies, document frequencies and average passage length over the selection. An exact keyword in a short passage can outrank a related phrase.
+
+The [Gemini adapter](../backend/app/gemini.py) requests 768-dimensional vectors with distinct query and document prefixes. A point ID depends on a random document ID, page, offset and text. Qdrant reuses existing vectors, limits cosine search to the current point IDs and returns no stored document text. RRF adds `1 / (60 + rank)` across the two top-50 lists and takes five results. The browser looks up the originals using document ID, page and offset.
+
+The local API uses one process to serialize vector updates and deletions. Production deployment will need access controls, shared request limits and a cleanup policy for abandoned sessions.
+
+## Phase 4 · Verified answers
+
+[The answer endpoint](../backend/app/answers.py) accepts a question of up to 1 KiB and checks that every submitted passage belongs to the selection. It constructs an 8 KiB prompt by adding whole excerpts. The model sees temporary sentence IDs, page numbers and text. It has no tools. The browser keeps the filename and highlight coordinates.
+
+The model selects sentence IDs and identifies missing parts using phrases from the question. FastAPI looks up the original wording, checks boundaries, rejects invalid keys and filters unrelated or instruction-like text. The English relevance rules are conservative heuristics. Shared terms alone cannot prove a conclusion. Tables, fragmented lines and abbreviations can cause false rejections.
+
+[The stream reader](../frontend/src/stream.ts) handles UTF-8 characters split between chunks. The server starts the stream with an omission count, waits for the structured selection, then emits an event for each accepted quotation and a final summary. The browser checks each quote against the corresponding passage before showing it. A rejected selection, an unsupported question and a provider error produce different messages. Quota failures leave BM25 and the reader available.

@@ -1,6 +1,8 @@
+import { Search } from './Search'
 import { Button } from '@/components/ui/button'
 import { createRoot } from 'react-dom/client'
-import { useMemo, useRef, useState } from 'react'
+import { cleanupCloud, dropDocuments, savedFiles, type Saved } from "./library"
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { ingest, type Entry } from './ingest.ts'
@@ -24,13 +26,13 @@ function Status({ item }: { item: Entry }) {
     return <>
       <span>{readable.length} of {pages} pages · {readable.reduce((sum, p) => sum + p.passages.length, 0)} passages</span>
       {!!warnings.length && <details className="warning">
-        <summary>{warnings.length} skipped pages</summary>
+        <summary>{warnings.length} warnings</summary>
         {warnings.map(w => <p key={w}>{w}</p>)}
       </details>}
     </>
   }
-  return <span>{item.total ? 'Reading page ' + item.done + ' of ' + item.total : 'Waiting to read…'}
-    <progress max={item.total || 1} value={item.total ? item.done : undefined} aria-label={item.filename} />
+  return <span>{item.total ? 'Extracting ' + item.total + ' pages' : 'Waiting to read…'}
+    <progress max={item.total || 1} value={undefined} aria-label={item.filename} />
   </span>
 }
 
@@ -54,7 +56,16 @@ function App() {
   const bytes = ready.reduce((sum, d) => sum + d.bytes, 0)
   const pages = ready.reduce((sum, d) => sum + d.pages, 0)
 
-  async function add(files: File[]) {
+  const [notice, setNotice] = useState('')
+  const [restoring, setRestoring] = useState(true)
+  useEffect(() => {
+    void cleanup()
+    savedFiles().then(saved => add(saved.map(row => row.file), saved))
+      .catch(() => setNotice('Browser storage unavailable.'))
+      .finally(() => setRestoring(false))
+  }, [])
+
+  async function add(files: File[], stored: Saved[] = []) {
     if (!files.length || batch.current) return
     const controller = new AbortController()
     batch.current = controller
@@ -64,7 +75,7 @@ function App() {
         setItems(old => old.some(e => e.documentId === entry.documentId)
           ? old.map(e => e.documentId === entry.documentId ? entry : e)
           : [...old, entry])
-      }, controller.signal)
+      }, controller.signal, stored)
     } finally {
       if (controller.signal.aborted) setItems(old => old.filter(e => e.result || e.error))
       batch.current = null
@@ -72,7 +83,21 @@ function App() {
     }
   }
 
-  function remove(id?: string) {
+  const [cleanupFailed, setCleanupFailed] = useState(false)
+  async function cleanup() {
+    try { await cleanupCloud(); setCleanupFailed(false) }
+    catch { setCleanupFailed(true) }
+  }
+  async function remove(id?: string) {
+    setNotice('')
+    const ids = id ? [id] : items.map(row => row.documentId)
+    try {
+      await dropDocuments(ids, id)
+    } catch {
+      setNotice('Could not confirm deletion. Check cloud and browser storage, then retry.')
+      return
+    }
+    void cleanup()
     for (const doc of ready) {
       if (!id || doc.documentId === id) void doc.close().catch(() => {})
     }
@@ -82,6 +107,7 @@ function App() {
     if (!id || active === id) setActive('')
   }
 
+  if (restoring) return <p role="status" className="p-6">Restoring your library...</p>
   const browse = <Button className="primary" disabled={busy} onClick={() => input.current?.click()}>
     <UploadIcon /> {items.length ? 'Add PDFs' : 'Choose PDFs'}
   </Button>
@@ -105,12 +131,14 @@ function App() {
       <div className="bar heading">
         <div>
           <h1>Document library</h1>
-          <p>Read your papers and inspect passages on the original pages.</p>
+          <p>Adding PDFs sends them to FastAPI for extraction. Originals and text are saved in this browser.</p>
         </div>
         {items.length > 0 && (busy
           ? <button onClick={() => batch.current?.abort()}>Cancel pending files</button>
           : browse)}
       </div>
+      {cleanupFailed && <p role="alert">Cloud deletion pending. <button onClick={cleanup}>Retry deletion</button></p>}
+      {notice && <p role="alert">{notice}</p>}
       {!items.length ? <section className="drop">
         <svg width="106" height="92" viewBox="0 0 106 92" fill="none" aria-hidden="true">
           <g stroke="#20685c" strokeWidth="1.7" strokeLinejoin="round">
@@ -152,13 +180,15 @@ function App() {
           </ul>
         </aside>
         {selected ? <div className="content">
+          <Search key={JSON.stringify([ready.map(d => d.documentId), [...excluded]])}
+            docs={ready} excluded={excluded} open={open} />
           <div ref={reader}>
             <Reader key={selected.documentId} doc={selected} target={target} onNavigate={() => setTarget(undefined)} />
           </div>
         </div> :
           <section className="placeholder">{busy ? 'Reading your files…' : 'Add a readable PDF to inspect its passages.'}</section>}
       </div>}
-      <footer>PDFs stay in this tab. Refresh to clear your library.</footer>
+      <footer>Use Clear all to remove saved PDFs from this browser.</footer>
     </main>
   </>
 }

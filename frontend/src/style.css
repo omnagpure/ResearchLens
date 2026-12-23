@@ -68,8 +68,8 @@ canvas { width: 100%; display: block }
 .file .filename { flex: 1 }
 .file input { width: 17px; height: 17px; flex: none; margin: 0; accent-color: var(--green) }
 .search { background: white; padding: 16px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px }
-.search form, .modes { display: flex; gap: 8px }
-.search input { flex: 1; min-width: 0; font: inherit; color: inherit; border: 1px solid #91aca2; border-radius: 8px; padding: 10px }
+.search form, .modes { display: flex; flex-wrap: wrap; gap: 8px }
+.search input { flex: 1 1 180px; min-width: 0; font: inherit; color: inherit; border: 1px solid #91aca2; border-radius: 8px; padding: 10px }
 .filters { margin-top: 12px; flex-wrap: wrap }
 .modes button { font-size: 14px; padding: 5px 10px }
 .modes [aria-pressed=true] { border-color: #79ac9b; background: #eaf5ef; color: var(--green) }
