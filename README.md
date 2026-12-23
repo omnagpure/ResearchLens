@@ -1,6 +1,6 @@
 # ResearchLens
 
-ResearchLens lets you load several PDFs, read the extracted passages and see each passage highlighted on its original page. **Phase 2 is ready for review.** Search and generated answers come later.
+ResearchLens searches selected PDFs and highlights each result on its original page. **Phase 3 is ready for review.** Compare BM25 keyword search, MiniLM semantic search and hybrid ranking. Results are passages. Answer generation is planned for Phase 4.
 
 ## Run the document library
 
@@ -8,12 +8,26 @@ Use Node.js 22.18 or newer. From the project folder, run the following commands 
 
 ```sh
 npm ci
+npm run model
 npm run dev
 ```
 
-Choose or drop multiple text PDFs. Pick a file, select a page and click a passage to highlight it. All processing runs in the browser. Clear the library, refresh or close the tab to discard the documents. No account or AI key is needed.
+The model command requires `tar`. It verifies a pinned archive from the npm registry and installs the quantized [MiniLM model](https://huggingface.co/Xenova/all-MiniLM-L6-v2), tokenizer and license in the ignored `public/minilm/` directory. Run it before building for semantic search. BM25 works without the model.
+
+Choose or drop text PDFs and tick the files to search. Type a question, press Search and switch modes to compare the top five. Click a result to open its highlight. The first semantic or hybrid search loads the model and builds embeddings in a browser worker. Later searches reuse them. Clear the library, refresh or close the tab to discard the documents. No reader content goes to an AI service.
 
 The limits are five files, 10 MiB and 100 pages per file, 30 MiB and 250 pages in total, and one million extracted UTF-16 code units. A rejected document leaves other files available. Scans without a text layer require optical character recognition (OCR) before importing. Export a decrypted copy of any password-protected file you are authorized to read.
+
+## Reproduce Phase 3
+
+```sh
+npm run papers
+npm run retrieval
+```
+
+The demo uses the three public PDFs and model installed above. It compares the eight questions that have page labels. To repeat the selection check in the browser, search for “Which two corpora did BERT use for pretraining and how many words did each contribute?” Open the page 5 result in BERT. Untick BERT and check both the ranking and **Model context preview**. Neither should contain BERT passages. Tick it again to reuse its embeddings.
+
+The [progress log](docs/progress.md) records the measured results and misses. The [learning guide](docs/learning-guide.md) explains how rankings are calculated.
 
 ## Reproduce Phase 2
 

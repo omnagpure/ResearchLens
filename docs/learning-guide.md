@@ -1,5 +1,17 @@
 # Learning guide
 
+## Phase 3 · How a question becomes a ranked list
+
+The [search panel](../src/Search.tsx) keeps the file being read separate from the checkboxes that define search scope. Two files with the same name have different IDs. Switching off a checkbox hides old results immediately. The reader may still show the page you were inspecting.
+
+1. [BM25](../src/retrieval.ts) counts terms in each passage. It gives more weight to rare terms, reduces the gain from repeated words and accounts for passage length. Both term rarity and average length use only selected passages. The constants are k1 = 1.2 and b = 0.75.
+2. [MiniLM](../src/embeddings.ts) maps text to 384 numbers using Hugging Face Tokenizers and ONNX Runtime Web. These run directly in a [local worker](../src/encoder.worker.ts). Each window contains up to 254 word pieces plus two special tokens. The encoder pools all unpadded token vectors across windows, then normalizes the result to unit length. The dot product of two such vectors is their cosine similarity.
+3. Hybrid search uses reciprocal rank fusion. A passage contributes `1 / (60 + rank)` for each list in which it appears, with ranks starting at one. A high position in both lists tends to help. On the development questions, keyword search found more labelled pages than fusion.
+4. The index caches term counts and embeddings by passage object in weak maps. Changing selection keeps the original passage objects. Changing the question reuses the document vectors. Aborted searches cannot publish late rankings. Removing a file releases its references so its entries can be collected.
+5. The context preview rechecks selected IDs before taking five passages. It retains opaque IDs, page numbers, text and offsets. Filenames stay in the reader. No request is sent. A generated answer, prompt size enforcement and evidence validation belong to Phase 4.
+
+Try an unfamiliar question. Semantic search can still return a nearest neighbour even if the paper never addresses the topic. A high rank alone is insufficient evidence for a claim.
+
 ## Phase 2 · From a PDF to a highlighted passage
 
 1. [The upload controls](../src/main.tsx) pass browser File objects to [the ingestion queue](../src/ingest.ts). Each file receives a random ID. Two papers named `paper.pdf` remain distinct. The queue reads one file at a time so the remaining page and character budgets stay accurate.

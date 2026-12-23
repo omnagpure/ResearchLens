@@ -8,9 +8,13 @@
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-test-isolation=none --test tests/*.test.mjs",
     "papers": "node scripts/papers.mjs",
+    "model": "node scripts/model.mjs",
+    "retrieval": "node scripts/retrieval.mjs",
     "demo": "node scripts/demo.mjs"
   },
   "dependencies": {
+    "@huggingface/tokenizers": "0.3.0",
+    "onnxruntime-web": "1.31.1",
     "pdfjs-dist": "6.4.299",
     "react": "19.3.1",
     "react-dom": "19.3.1"

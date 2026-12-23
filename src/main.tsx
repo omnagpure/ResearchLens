@@ -1,9 +1,11 @@
 import { createRoot } from 'react-dom/client'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { ingest, type Entry } from './ingest.ts'
 import { Reader } from './Reader.tsx'
+import { Search } from './Search.tsx'
+import type { Passage } from './passages.ts'
 import './style.css'
 
 GlobalWorkerOptions.workerSrc = workerUrl
@@ -39,7 +41,15 @@ function App() {
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const batch = useRef<AbortController | null>(null)
-  const ready = items.flatMap(item => item.result ? [item.result] : [])
+  const ready = useMemo(() => items.flatMap(item => item.result ? [item.result] : []), [items])
+  const [excluded, setExcluded] = useState(new Set<string>())
+  const [target, setTarget] = useState<Passage>()
+  const reader = useRef<HTMLDivElement>(null)
+  function open(passage: Passage) {
+    setActive(passage.documentId)
+    setTarget(passage)
+    requestAnimationFrame(() => reader.current?.scrollIntoView({ block: 'start' }))
+  }
   const selected = ready.find(d => d.documentId === active) ?? ready[0]
   const bytes = ready.reduce((sum, d) => sum + d.bytes, 0)
   const pages = ready.reduce((sum, d) => sum + d.pages, 0)
@@ -67,6 +77,8 @@ function App() {
       if (!id || doc.documentId === id) void doc.close().catch(() => {})
     }
     setItems(old => id ? old.filter(item => item.documentId !== id) : [])
+    setExcluded(old => new Set(id ? [...old].filter(key => key !== id) : []))
+    if (!id || target?.documentId === id) setTarget(undefined)
     if (!id || active === id) setActive('')
   }
 
@@ -93,7 +105,7 @@ function App() {
       <div className="bar heading">
         <div>
           <h1>Document library</h1>
-          <p>Inspect extracted passages alongside the original pages.</p>
+          <p>Search your papers and inspect passages on the original pages.</p>
         </div>
         {items.length > 0 && (busy
           ? <button onClick={() => batch.current?.abort()}>Cancel pending files</button>
@@ -120,10 +132,18 @@ function App() {
           </div>
           <p className="usage">{(bytes / 1048576).toFixed(1)} / 30 MiB · {pages} / 250 pages</p>
           <ul aria-live="polite">
-            {items.map((item, index) => <li key={item.documentId} className={selected?.documentId === item.documentId ? 'current' : ''}>
+            {items.map(item => <li key={item.documentId} className={selected?.documentId === item.documentId ? 'current' : ''}>
               <div className="file">
+                {item.result && <input type="checkbox" aria-label={'Include ' + item.filename + ' in search'}
+                  checked={!excluded.has(item.documentId)} onChange={() => setExcluded(old => {
+                    const next = new Set(old)
+                    if (next.has(item.documentId)) next.delete(item.documentId)
+                    else next.add(item.documentId)
+                    return next
+                  })}/>}
                 <button className="filename" disabled={!item.result} aria-pressed={selected?.documentId === item.documentId}
-                  onClick={() => setActive(item.documentId)}>{index + 1}. {item.filename}</button>
+                  onClick={() => { setTarget(undefined); setActive(item.documentId) }}>
+                  {item.result && (ready.indexOf(item.result) + 1) + '. '}{item.filename}</button>
                 <button className="remove" disabled={busy} aria-label={'Remove ' + item.filename}
                   onClick={() => remove(item.documentId)}>×</button>
               </div>
@@ -131,7 +151,12 @@ function App() {
             </li>)}
           </ul>
         </aside>
-        {selected ? <Reader key={selected.documentId} doc={selected}/> :
+        {selected ? <div className="content">
+          <Search docs={ready} excluded={excluded} open={open}/>
+          <div ref={reader}>
+            <Reader key={selected.documentId} doc={selected} target={target} onNavigate={() => setTarget(undefined)} />
+          </div>
+        </div> :
           <section className="placeholder">{busy ? 'Reading your files…' : 'Add a readable PDF to inspect its passages.'}</section>}
       </div>}
       <footer>Files stay in this tab. Refreshing or closing it clears the library.</footer>
