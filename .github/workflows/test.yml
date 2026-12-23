@@ -20,3 +20,5 @@ jobs:
           node-version: '24'
       - run: npm ci && npm test && npm run build
         working-directory: frontend
+      - run: npx playwright install --with-deps chromium && npm run e2e
+        working-directory: frontend

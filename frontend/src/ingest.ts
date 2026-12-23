@@ -1,5 +1,7 @@
 import { getDocument, PasswordException, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { splitPage } from './passages.ts'
+import type { Page, Passage, Extraction } from './passages'
+import { api, checked } from './api'
+import { save, type Saved } from './library'
 
 const MiB = 1024 * 1024
 export const limits = {
@@ -12,7 +14,7 @@ export type DocumentData = Usage & {
   documentId: string
   filename: string
   pdf: PDFDocumentProxy
-  readable: ReturnType<typeof splitPage>[]
+  readable: Page<Passage>[]
   warnings: string[]
   close: () => Promise<void>
 }
@@ -46,46 +48,8 @@ export function validatePages(total: number, current: Usage[]) {
     throw new FileProblem('Adding this PDF would exceed 250 pages.')
 }
 
-export async function readPages(pdf: PDFDocumentProxy, entry: Entry, remaining: number,
-                                progress: (done: number) => void, signal: AbortSignal) {
-  const readable: DocumentData['readable'] = []
-  const warnings: string[] = []
-  let characters = 0
-  let empty = 0
-  for (let page = 1; page <= pdf.numPages; page++) {
-    signal.throwIfAborted()
-    try {
-      const original = await pdf.getPage(page)
-      try {
-        const content = await original.getTextContent()
-        const size = content.items.reduce((n, item) =>
-          n + ('str' in item ? item.str.length + Number(item.hasEOL) : 0), 0)
-        if (characters + size > remaining) throw new FileProblem(textLimit)
-        const source = { documentId: entry.documentId, filename: entry.filename, page }
-        const result = splitPage(source, content, original.getViewport({ scale: 1 }))
-        characters += result.text.length
-        if (result.passages.length) readable.push(result)
-        else {
-          empty++
-          warnings.push('Page ' + page + ' has no text. Scanned pages need OCR.')
-        }
-      } finally {
-        original.cleanup()
-      }
-    } catch (error) {
-      if (error instanceof FileProblem) throw error
-      signal.throwIfAborted()
-      warnings.push('Page ' + page + ' could not be read and was skipped.')
-    }
-    progress(page)
-  }
-  signal.throwIfAborted()
-  if (!readable.length) throw new FileProblem(empty ? noText : 'Could not read any pages. Try exporting a new PDF.')
-  return { readable, warnings, characters }
-}
-
 async function openFile(file: File, entry: Entry, current: Usage[], publish: (entry: Entry) => void,
-                        signal: AbortSignal): Promise<DocumentData> {
+                        signal: AbortSignal, stored?: Saved): Promise<DocumentData> {
   validateFile(file, current)
   const data = new Uint8Array(await file.arrayBuffer())
   signal.throwIfAborted()
@@ -101,11 +65,34 @@ async function openFile(file: File, entry: Entry, current: Usage[], publish: (en
     validatePages(pdf.numPages, current)
     const { info } = await pdf.getMetadata()
     if ((info as { EncryptFilterName?: string })?.EncryptFilterName) throw new FileProblem(encrypted)
-    const remaining = current.reduce((n, doc) => n - doc.characters, limits.characters)
-    const update = (done: number) => publish({ ...entry, done, total: pdf.numPages })
-    update(0)
-    const result = await readPages(pdf, entry, remaining, update, signal)
-    return { ...result, pdf, close, bytes: file.size, pages: pdf.numPages,
+    publish({ ...entry, total: pdf.numPages })
+    let extraction: Extraction
+    if (stored) extraction = stored.extraction
+    else {
+      try {
+        const response = await checked(await fetch(api('extract'), {
+          method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file, signal
+        }))
+        extraction = await response.json()
+      } catch (error) {
+        throw new FileProblem(error instanceof TypeError ? 'Start the FastAPI service to extract PDFs.' :
+          (error as Error).message)
+      }
+    }
+    signal.throwIfAborted()
+    if (extraction.pages !== pdf.numPages) throw new FileProblem('Page count mismatch. Re-export the PDF.')
+    if (current.reduce((n, doc) => n + doc.characters, extraction.characters) > limits.characters)
+      throw new FileProblem('This file would exceed 1,000,000 extracted characters.')
+    const { documentId, filename } = entry
+    const readable = extraction.readable.map(page => ({
+      ...page, passages: page.passages.map(p => ({ ...p, documentId, filename }))
+    }))
+    const warnings = [...extraction.warnings]
+    if (!stored) {
+      try { await save({ id: documentId, file, extraction, added: Date.now() }) }
+      catch { warnings.push('Browser storage unavailable. This PDF is open for this session only.') }
+    }
+    return { ...extraction, readable, warnings, pdf, close, bytes: file.size, pages: pdf.numPages,
       documentId: entry.documentId, filename: file.name }
   } catch (error) {
     if (!signal.aborted) await close().catch(() => {})
@@ -119,17 +106,17 @@ async function openFile(file: File, entry: Entry, current: Usage[], publish: (en
 // Process the selection in order so two large files cannot reserve the same space.
 // Only successful documents consume the session budget.
 export async function ingest(files: File[], existing: DocumentData[], publish: (entry: Entry) => void,
-                             signal: AbortSignal = new AbortController().signal) {
+                             signal: AbortSignal = new AbortController().signal, stored: Saved[] = []) {
   const current = [...existing]
-  const queue = files.map(file => ({
-    documentId: crypto.randomUUID(), filename: file.name, done: 0, total: 0
+  const queue = files.map((file, i) => ({
+    documentId: stored[i]?.id ?? crypto.randomUUID(), filename: file.name, done: 0, total: 0
   }))
   queue.forEach(publish)
   for (const [index, entry] of queue.entries()) {
     if (signal.aborted) break
     try {
-      const result = await openFile(files[index], entry, current, publish, signal)
-      if (signal.aborted) { await result.close(); break }
+      const result = await openFile(files[index], entry, current, publish, signal, stored[index])
+      // A completed IndexedDB write is retained even if the next file is cancelled.
       current.push(result)
       publish({ ...entry, done: result.pages, total: result.pages, result })
     } catch (error) {
