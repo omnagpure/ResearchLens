@@ -1,8 +1,42 @@
 # ResearchLens
 
-ResearchLens will let readers compare PDFs and check answers against the original pages. **Phase 1 is ready for review.** This workspace contains the plan, evaluation data and an offline citation demo. Uploads, retrieval and AI answers are future work.
+ResearchLens lets you load several PDFs, read the extracted passages and see each passage highlighted on its original page. **Phase 2 is ready for review.** Search and generated answers come later.
 
-## Try the demo
+## Run the document library
+
+Use Node.js 22.18 or newer. From the project folder, run the following commands and open the local URL printed by Vite.
+
+```sh
+npm ci
+npm run dev
+```
+
+Choose or drop multiple text PDFs. Pick a file, select a page and click a passage to highlight it. All processing runs in the browser. Clear the library, refresh or close the tab to discard the documents. No account or AI key is needed.
+
+The limits are five files, 10 MiB and 100 pages per file, 30 MiB and 250 pages in total, and one million extracted UTF-16 code units. A rejected document leaves other files available. Scans without a text layer require optical character recognition (OCR) before importing. Export a decrypted copy of any password-protected file you are authorized to read.
+
+## Reproduce Phase 2
+
+```sh
+npm test
+npm run build
+npm run papers
+npm run demo -- --images
+```
+
+The optional `papers` command downloads the three public revisions below from arXiv to the ignored `tmp/papers/` folder. The demo loads them together with a damaged file, checks offsets and coordinates, and renders the three originals. Add `--images` as shown to save local previews in `tmp/previews/`. Once the PDFs are available, the demo works offline.
+
+For the manual check, select the three files in `tmp/papers/` together. Use the page selector and click the passage containing each phrase.
+
+| File | PDF page | Passage to inspect |
+| --- | ---: | --- |
+| 1706.03762v7.pdf | 7 | Hardware and Schedule, 8 NVIDIA P100 GPUs |
+| 1810.04805v2.pdf | 5 | Pre-training data, BooksCorpus (800M words) |
+| 1907.11692v1.pdf | 4 | Table 1, dynamic masking row with 78.7, 84.0 and 92.9 |
+
+Read the [learning guide](docs/learning-guide.md) for how the coordinates work and the [progress log](docs/progress.md) for test results and limitations.
+
+## Phase 1 budget and citation demo
 
 Run the following command from the project root with Node.js 20 or newer. No installation, API key or network access is needed to run the checks.
 

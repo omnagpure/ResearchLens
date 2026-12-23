@@ -2,7 +2,7 @@
 
 **Goal** — Help readers ask questions about their own PDFs, compare findings across documents and verify each claim against the original page.
 
-**Status** — [Phase 1 prepared for review](README.md). The hosting budget is ₹0. Performance figures below are targets to measure during development.
+**Status** — [Phase 2 document ingestion ready for review](README.md). The hosting budget is ₹0. Performance figures below are targets to measure during development.
 
 ## How it works
 

@@ -1,0 +1,77 @@
+* { box-sizing: border-box }
+:root {
+  font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+  color: #19352f;
+  background: #f6f8f6;
+  --green: #12584f;
+  --line: #d8e1dc;
+  --muted: #526760;
+}
+button, select { font: inherit; color: inherit; background: white; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px }
+button:disabled { cursor: default; opacity: .48 }
+button:hover:enabled, select:hover { background: #edf5f1 }
+:focus-visible { outline: 3px solid #167d79; outline-offset: 2px }
+p, h1, h2 { margin: 0 }
+p, small, footer { color: var(--muted) }
+.wrap { max-width: 1500px; width: 92%; margin: auto }
+.bar, .brand, .primary, .file, .pager { display: flex; align-items: center; gap: 10px }
+.bar, .file { justify-content: space-between }
+header { background: white; border-bottom: 1px solid var(--line) }
+header .bar { min-height: 72px }
+.brand { font: bold 24px Georgia, serif; letter-spacing: -.9px }
+.local { font-size: 13px; color: var(--green); font-weight: 600 }
+.local::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #319673 }
+.heading { margin: 36px 0 26px; flex-wrap: wrap }
+h1, .drop h2 { font: normal clamp(32px, 3.4vw, 48px)/1.2 Georgia, serif; letter-spacing: -.04em; margin-bottom: 7px }
+.primary { background: var(--green); color: white; padding: 12px 21px; font-weight: 600; border: none }
+.primary:hover:enabled { background: #073f39 }
+.drop, .placeholder { text-align: center; padding: clamp(45px, 9vh, 110px) 20px; background: white; border: 1.5px dashed #93b4a9; border-radius: 15px }
+.drop h2 { font-size: 29px; margin-top: 16px }
+.drop .primary { margin: 24px auto 16px }
+.dragging .drop, .dragging .workspace { outline: 3px solid #398577; background: #eaf6ef }
+footer { padding: 22px 0; text-align: center; font-size: 13px }
+.workspace { display: grid; grid-template-columns: minmax(220px, 22%) minmax(0, 1fr); gap: 20px; align-items: start }
+aside, .reader { border-radius: 12px; border: 1px solid var(--line); background: white; min-width: 0 }
+aside { padding: 16px }
+.link, .filename, .remove { padding: 0; background: transparent; border: none; border-radius: 3px }
+.link { font-size: 13px; color: var(--green); text-decoration: underline }
+.usage, li span, .warning { font-size: 13px; color: var(--muted) }
+ul { list-style: none; margin: 16px 0 0; padding: 0; max-height: 60vh; overflow-y: auto }
+li { margin: 5px 0; padding: 10px; border-radius: 8px; border: 1px solid var(--line) }
+.current { background: #eaf5ef; border-color: #79ac9b }
+.filename, .tools strong { overflow-wrap: anywhere; min-width: 0; text-align: left; font-weight: 600 }
+.filename:disabled { opacity: 1 }
+.remove { font-size: 20px; line-height: 1.1; padding: 2px 6px }
+.warning, .warning p { color: #914219 }
+summary { cursor: pointer }
+progress { display: block; width: 100%; accent-color: var(--green) }
+.tools { flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid var(--line) }
+.pager { gap: 5px }
+.pager button, select { padding: 5px 10px; height: 36px }
+.pager button { font-size: 22px; line-height: 1 }
+.panes { display: grid; grid-template-columns: 38% minmax(0, 1fr) }
+.passages { padding: 16px; overflow-y: auto; max-height: 76vh }
+.passages h2 { font-size: 14px; margin-bottom: 12px }
+.passages button { text-align: left; display: block; width: 100%; padding: 12px; margin-bottom: 10px; overflow-wrap: anywhere }
+.passages small { display: block; font: 12px/1.6 Consolas, monospace; margin-bottom: 6px }
+.passages span { font: 16px/1.5 Georgia, serif; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+.passages button[aria-pressed=true] { background: #fff9e8; border-color: #d9af48 }
+.passages button[aria-pressed=true] span { display: block }
+.preview { background: #e7ebe9; padding: 16px; border-bottom-right-radius: 12px; min-height: 280px }
+.paper { position: relative; box-shadow: 0 2px 8px #19352f22; background: white }
+canvas { width: 100%; display: block }
+.paper i { position: absolute; background: #ffc40060; mix-blend-mode: multiply; pointer-events: none }
+@media (max-width: 940px) {
+  .workspace { grid-template-columns: 1fr }
+  ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(215px,100%),1fr)); gap: 6px; max-height: 32vh }
+  li { margin: 0 }
+}
+@media (max-width: 650px) {
+  .heading { margin: 22px 0 }
+  .panes { display: flex; flex-direction: column }
+  .passages { max-height: 35vh }
+  .preview { padding: 8px }
+  .brand { font-size: 20px }
+  .local { font-size: 12px }
+  header .bar { min-height: 60px }
+}
