@@ -154,14 +154,16 @@ def select_measure(p, question):
     return None
 
 
-async def gather(data, consent):
+async def gather(data, consent, request=None):
     validate_scope(data)
     rows = data.eligible()
     groups = defaultdict(list)
     for row in rows:
         groups[row.documentId].append(row)
     vectors = (
-        {} if data.mode == "keyword" else await vector_ranks(data, rows, consent, per_document=True)
+        {}
+        if data.mode == "keyword"
+        else await vector_ranks(data, rows, consent, per_document=True, request=request)
     )
     first, extra = [], []
     for doc in data.selected:
@@ -428,8 +430,8 @@ def report(data, suggestions=(), allowed=None):
 
 
 @router.post("/api/compare/evidence")
-async def evidence(data: CompareSearch, x_researchlens_consent: str = Header("")):
-    passages = await gather(data, x_researchlens_consent)
+async def evidence(request: Request, data: CompareSearch, x_researchlens_consent: str = Header("")):
+    passages = await gather(data, x_researchlens_consent, request)
     summaries = report(data.model_copy(update={"passages": passages}))
     refs = [p.model_dump(include={"documentId", "page", "startOffset"}) for p in passages]
     return {"sources": refs, **summaries}

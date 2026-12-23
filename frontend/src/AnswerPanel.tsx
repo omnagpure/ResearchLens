@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { api, checked } from './api'
+import { api, checked, generationSignal } from './api'
 import type { Passage } from './passages'
 import { readAnswer, type Citation, type Result } from './stream'
 
@@ -36,7 +36,7 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
         method: 'POST', cache: 'no-store', redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'X-ResearchLens-Consent': 'answer' },
         body: JSON.stringify({ question, selected: scope, passages }),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60000)])
+        signal: generationSignal(controller.signal)
       }))
       const outcome = await readAnswer(response, question, sources, setOmitted, claim =>
         setClaims(previous => [...previous, claim]))

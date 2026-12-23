@@ -84,7 +84,7 @@ def test_embedding_payload_and_quota(monkeypatch):
         assert request.url.path.endswith(":batchEmbedContents")
         assert request.headers["x-goog-api-key"] == "test"
         if b"task: search result" in request.content:
-            return httpx.Response(429)
+            return httpx.Response(429, headers={"Retry-After": "3600"})
         assert b"title: none | text: example" in request.content
         return httpx.Response(200, json={"embeddings": [{"values": [1.0] * gemini.DIMENSIONS}]})
 

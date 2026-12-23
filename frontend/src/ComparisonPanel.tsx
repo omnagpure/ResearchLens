@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { api, checked } from './api'
+import { api, checked, generationSignal } from './api'
 import { evidence, fields, kinds, readComparison, type Comparison } from './comparison'
 import type { DocumentData } from './ingest'
 import type { Passage } from './passages'
@@ -36,7 +36,7 @@ export function ComparisonPanel({ initial, question, docs, numberOf, open }: Pro
         method: 'POST', cache: 'no-store', redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'X-ResearchLens-Consent': 'compare' },
         body: JSON.stringify({ question, selected: scope, passages: sources.map(evidence) }),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60000)])
+        signal: generationSignal(controller.signal)
       }))
       const next = await readComparison(response, scope, sources)
       if (!controller.signal.aborted) setResult(next)

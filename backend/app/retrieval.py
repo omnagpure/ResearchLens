@@ -9,7 +9,7 @@ from typing import Literal
 from uuid import UUID, uuid5
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from qdrant_client import AsyncQdrantClient, models
 
@@ -143,8 +143,9 @@ async def semantic(db, client, rows, question, *, per_document=False):
     by_key = {row.key(): row for row in rows}
     # Reuse stored vectors on later questions. Only opaque IDs are stored as payload.
     keys = list(by_key)
-    for i in range(0, len(keys), 64):
-        chunk = keys[i : i + 64]
+    batch_size = min(64, settings().gemini_embedding_texts_per_minute)
+    for i in range(0, len(keys), batch_size):
+        chunk = keys[i : i + batch_size]
         existing = await db.retrieve(COLLECTION, ids=chunk, with_payload=False, with_vectors=False)
         known = {str(point.id) for point in existing}
         missing = [key for key in chunk if key not in known]
@@ -182,29 +183,50 @@ async def nearest(db, vector, keys):
     return [(str(p.id), p.score) for p in matches.points if str(p.id) in allowed]
 
 
-async def vector_ranks(data, rows, consent, *, per_document=False):
+async def while_connected(request: Request, operation):
+    # FastAPI has already read the JSON body. Stop queued or sleeping work
+    # when the browser cancels instead of sending more batches in the background.
+    work = asyncio.create_task(operation)
+    disconnect = asyncio.create_task(request.receive())
+    try:
+        await asyncio.wait((work, disconnect), return_when=asyncio.FIRST_COMPLETED)
+        if not work.done() and disconnect.result()["type"] == "http.disconnect":
+            raise HTTPException(499, "Search cancelled.")
+        return await work
+    finally:
+        for task in (work, disconnect):
+            task.cancel()
+        await asyncio.gather(work, disconnect, return_exceptions=True)
+
+
+async def vector_ranks(data, rows, consent, *, per_document=False, request=None):
     if consent != "embed":
         raise HTTPException(403, "Embedding consent required.")
     if not settings().gemini_api_key:
         raise HTTPException(503, "Gemini is not configured. Use BM25.")
-    db = cloud()
-    try:
+
+    async def rank():
         async with index_lock, httpx.AsyncClient() as client:
-            return await semantic(db, client, rows, data.question, per_document=per_document)
+            db = cloud()
+            try:
+                return await semantic(db, client, rows, data.question, per_document=per_document)
+            finally:
+                await db.close()
+
+    try:
+        return await while_connected(request, rank()) if request is not None else await rank()
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(502, "Cloud search unavailable. Use BM25.") from exc
-    finally:
-        await db.close()
 
 
 @router.post("/api/search")
-async def search(data: Search, x_researchlens_consent: str = Header("")):
+async def search(request: Request, data: Search, x_researchlens_consent: str = Header("")):
     rows = data.eligible()
     ranks = bm25(rows, data.question)
     if data.mode != "keyword":
-        semantic_ranks = await vector_ranks(data, rows, x_researchlens_consent)
+        semantic_ranks = await vector_ranks(data, rows, x_researchlens_consent, request=request)
         ranks = semantic_ranks if data.mode == "semantic" else fuse(ranks[:50], semantic_ranks)
     by_key = {p.key(): p for p in rows}
     return [

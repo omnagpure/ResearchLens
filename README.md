@@ -40,6 +40,8 @@ BM25 works with no keys. To enable remote semantic and hybrid search, copy `back
 
 Search with Gemini sends selected, uncached passages and the question to the [Gemini embedding API](https://ai.google.dev/gemini-api/docs/embeddings). Qdrant stores vectors and opaque IDs in `researchlens_gemini2_768_v1`. Removing a paper queues vector deletion, with retry on reload. Clearing site data directly cannot delete remote vectors.
 
+Large libraries can take several minutes to index. FastAPI sends up to 64 texts per batch and budgets 80 texts across a rolling 62-second window by default. Questions and retry attempts count too. Set `GEMINI_EMBEDDING_TEXTS_PER_MINUTE` in `backend/.env` to lower this budget for your project, then restart the API. The budget applies to one server process. Other clients using the same quota can still trigger rate limits. Cancel and retry with the same library to reuse completed batches.
+
 After downloading the evaluation papers run `uv run python -m app.evaluate` from `backend` to check BM25 against the labelled pages.
 
 ## Cited answers
@@ -47,6 +49,8 @@ After downloading the evaluation papers run `uv run python -m app.evaluate` from
 Set `GEMINI_API_KEY` in `backend/.env` and restart the API. BM25 plus **Ask Gemini Flash** works independently of Qdrant. The default generation model is `gemini-3.8-flash`. Confirm that your project has free access to the selected [Flash model](https://ai.google.dev/gemini-api/docs/pricing) before using it. The application does not provision accounts or manage provider billing.
 
 Search, expand **Preview the evidence**, then choose **Ask Gemini Flash**. The API sends the question and up to five excerpts to Gemini. The browser receives checked quotations over SSE. Click a citation to open the original passage. Changing the selection clears the answer. Cancelling a request cannot recall data already sent.
+
+For answers and comparison reviews, the server makes up to three attempts on timeouts and transient failures within 105 seconds total. Each attempt can consume quota. If Gemini stays unavailable, you can still use BM25 and the local comparison.
 
 From `backend`, run `uv run python -m app.demo` for the offline public-paper check. It uses fixed sentence selections. The optional `uv run python -m app.demo --live` sends the two public questions and their retrieved excerpts to Gemini and uses API quota. Expect the BERT corpus sizes on PDF page 5 and a refusal to rank the papers on MMLU.
 

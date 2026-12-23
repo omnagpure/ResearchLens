@@ -101,7 +101,9 @@ export function Search({ docs, excluded, open }: Props) {
     <p>{cloud
       ? 'Search with Gemini sends the question and any unindexed selected text to Gemini. Qdrant Cloud stores vectors and random document IDs. Use only public, non-sensitive documents.'
       : 'BM25 searches selected text on the Python server without calling an AI provider.'}</p>
-    {pending && <p role="status">{cloud ? 'Checking vectors and ranking selected passages…' : 'Ranking passages…'}</p>}
+    {pending && <p role="status">{cloud
+      ? 'Checking vectors and ranking passages… Large libraries may take several minutes as Gemini requests are paced. Completed batches are reused if you cancel and retry.'
+      : 'Ranking passages…'}</p>}
     {error && <p className="warning" role="alert">{error}</p>}
     {comparison && <ComparisonPanel initial={comparison} docs={selected}
       question={query.trim()} open={open} numberOf={numberOf} />}

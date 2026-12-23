@@ -44,4 +44,14 @@ RoBERTa page 8 describes SQuAD-only fine-tuning and BERT's additional QA data. T
 
 All 38 Pytest, 9 Vitest and 5 Playwright tests passed locally. Headless Edge opened both highlighted score tables and the training-data passage, verified that Q09 produced no MMLU ranking, and exercised recovery after a simulated provider failure. The Phase 4 offline demo, Ruff lint and formatting checks, TypeScript and Vite passed. Vite warned about the 772 kB main bundle. Pytest reported the Starlette test client deprecation and the in-memory Qdrant index warning.
 
-Gemini responses and embeddings were simulated for automated tests. Qdrant ran in memory. Live provider behavior, quota usage and remote indexing remain unverified. Docker was unavailable. No deployment or Phase 6 work was performed.
+Automated tests used simulated Gemini responses and embeddings with in-memory Qdrant. Docker was unavailable. No deployment or Phase 6 work was performed.
+
+### Live follow-up · 24 December 2026
+
+On commit `8c6eec6`, live Gemini Flash reviews passed Q08 and Q09 after manual retries. Gemini embeddings and Qdrant Cloud processed all 200 public passages with delays added in the test harness. Subsequent queries reused the passage vectors. Cleanup left zero test vectors.
+
+### Automatic retries and embedding pacing
+
+The application now paces embedding requests and retries transient Gemini failures. In one live run per method, indexing 200 passages and returning the first hybrid search results took 145.09 seconds with manual pacing and 135.77 seconds with automatic pacing, a reduction of 9.32 seconds (6.4%). The automatic run had no HTTP 429 responses. Subsequent queries reused the vectors, and cleanup removed all 200 test vectors.
+
+All 51 Pytest, 9 Vitest and 5 Playwright tests passed locally, along with Ruff, TypeScript and the production build. Simulated provider tests verified successful recovery. Live Flash reviews exhausted their retries during provider errors and timeouts. The [engineering issue log](issues.md) records both outcomes.
