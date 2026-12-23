@@ -1,0 +1,90 @@
+{
+  "documents": {
+    "T": {"title": "Attention Is All You Need", "file": "1706.03762v7.pdf", "pages": 15},
+    "B": {"title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding", "file": "1810.04805v2.pdf", "pages": 16},
+    "R": {"title": "RoBERTa: A Robustly Optimized BERT Pretraining Approach", "file": "1907.11692v1.pdf", "pages": 13}
+  },
+  "questions": [
+    {
+      "id": "Q01",
+      "question": "What hardware did the original Transformer authors use for training?",
+      "answer": "They used one machine with eight NVIDIA P100 GPUs.",
+      "evidence": [
+        {"doc": "T", "page": 7, "location": "Section 5.2, Hardware and Schedule", "quote": "We trained our models on one machine with 8 NVIDIA P100 GPUs."}
+      ]
+    },
+    {
+      "id": "Q02",
+      "question": "How many training steps and how much time did the base and big Transformers take?",
+      "answer": "Base took 100,000 steps (12 hours). Big took 300,000 steps (3.5 days).",
+      "evidence": [
+        {"doc": "T", "page": 7, "location": "Section 5.2", "note": "Base 100,000 steps / 12 hours. Big 300,000 steps / 3.5 days."}
+      ]
+    },
+    {
+      "id": "Q03",
+      "question": "On WMT 2014 English to German, how much higher was the big Transformer's BLEU score than the base model's?",
+      "answer": "The big model scored 28.4 versus 27.3 on newstest2014, a difference of 1.1 BLEU.",
+      "evidence": [
+        {"doc": "T", "page": 8, "location": "Table 2, EN-DE", "note": "newstest2014 BLEU scores for English to German are 27.3 for base and 28.4 for big."}
+      ]
+    },
+    {
+      "id": "Q04",
+      "question": "How often does BERT actually insert [MASK] at a position selected for prediction?",
+      "answer": "BERT selects 15% of positions. Among those, 80% receive [MASK], 10% get a random token and 10% stay unchanged.",
+      "evidence": [
+        {"doc": "B", "page": 4, "location": "Section 3.1, Task 1", "note": "Select 15% at random for prediction. The conditional split is 80% mask, 10% random, 10% unchanged."}
+      ]
+    },
+    {
+      "id": "Q05",
+      "question": "Which two corpora did BERT use for pretraining and how many words did each contribute?",
+      "answer": "BooksCorpus contributed 800 million words and English Wikipedia contributed 2.5 billion.",
+      "evidence": [
+        {"doc": "B", "page": 5, "location": "Pre-training data", "note": "BooksCorpus has 800 million words and English Wikipedia has 2,500 million."}
+      ]
+    },
+    {
+      "id": "Q06",
+      "question": "Did dynamic masking improve both SQuAD 2.0 and MNLI-m in RoBERTa's Table 1?",
+      "answer": "No. Median SQuAD F1 rose from 78.3 to 78.7 while MNLI-m accuracy fell from 84.3 to 84.0 across five seeds.",
+      "evidence": [
+        {"doc": "R", "page": 4, "location": "Section 4.1, Table 1", "note": "Static versus dynamic medians over five seeds. SQuAD 2.0 F1 78.3 vs 78.7, MNLI-m accuracy 84.3 vs 84.0."}
+      ]
+    },
+    {
+      "id": "Q07",
+      "question": "How does BERT's next sentence prediction objective differ from RoBERTa's FULL-SENTENCES experiment?",
+      "answer": "BERT trained a classifier to distinguish actual next sentences from random ones in equal proportions. FULL-SENTENCES removed that loss.",
+      "evidence": [
+        {"doc": "B", "page": 4, "location": "Section 3.1, Task 2", "note": "Next sentence prediction pairs use the true continuation half the time and a random sentence otherwise."},
+        {"doc": "R", "page": 5, "location": "Section 4.2, FULL-SENTENCES", "note": "The FULL-SENTENCES variant drops the next sentence prediction loss."}
+      ]
+    },
+    {
+      "id": "Q08",
+      "question": "Which single model reported higher SQuAD 2.0 test F1, BERT-Large or RoBERTa? Does the comparison isolate the effect of masking?",
+      "answer": "RoBERTa reported 89.8 against BERT-Large's 83.1, a 6.7-point gap. The fine-tuning data differed, so the gap cannot be attributed to masking alone.",
+      "evidence": [
+        {"doc": "B", "page": 7, "location": "Table 3, single model, Test F1", "note": "BERT-Large scored 83.1 test F1 on SQuAD 2.0."},
+        {"doc": "R", "page": 9, "location": "Table 6, single models on test", "note": "RoBERTa scored 89.8 test F1 on SQuAD 2.0."},
+        {"doc": "R", "page": 8, "location": "Section 5.2", "note": "The authors contrast their SQuAD-only fine-tuning data with BERT's use of extra QA data."}
+      ]
+    },
+    {
+      "id": "Q09",
+      "question": "Which of the three papers reports the highest MMLU accuracy?",
+      "answer": "None of these papers reports an MMLU result. There is no supported ranking.",
+      "evidence": [],
+      "missing": "MMLU evaluation scores"
+    },
+    {
+      "id": "Q10",
+      "question": "What was the median inference latency of each model on a single NVIDIA H100?",
+      "answer": "The papers provide no H100 latency measurements. Training times on other hardware cannot answer this question.",
+      "evidence": [],
+      "missing": "Single-H100 inference benchmarks"
+    }
+  ]
+}
