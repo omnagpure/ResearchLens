@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DocumentData } from './ingest.ts'
 import type { Passage } from './passages.ts'
-import { RetrievalIndex, buildContext, type Method, type Hit } from './retrieval.ts'
+import { RetrievalIndex, type Method, type Hit } from './retrieval.ts'
+import { AnswerPanel } from './AnswerPanel.tsx'
 import { startEncoder } from './workerClient.ts'
 
 type Props = { docs: DocumentData[]; excluded: Set<string>; open: (passage: Passage) => void }
@@ -23,7 +24,6 @@ export function Search({ docs, excluded, open }: Props) {
   const ranks = ranked?.scope === scope && ranked.query === query ? ranked.ranks : undefined
   const shown = method === 'keyword' || failed ? keyword : ranks?.[method]
   const hits = shown?.slice(0, 5) ?? []
-  const context = buildContext(hits, scope)
 
   useEffect(() => () => client.current?.stop(), [])
   useEffect(() => { setRanked(undefined) }, [scope, query])
@@ -67,6 +67,11 @@ export function Search({ docs, excluded, open }: Props) {
     </div>
     {failed && <p className="warning">Local model unavailable. Showing BM25 results. Run npm run model and retry Hybrid.</p>}
     {query && !!scope.size && <>
+      {shown && draft.trim() === query && <AnswerPanel
+        key={JSON.stringify([query, method, ...scope])}
+        query={query} hits={hits} scope={scope} open={open}
+        numberOf={id => docs.findIndex(d => d.documentId === id) + 1}
+      />}
       <p role="status">{!shown ? status : hits.length ? 'Top passages for “' + query + '”' : 'No matching passages.'}</p>
       <ol>{hits.map(({ passage: p, score }, i) => <li key={p.documentId + '/' + p.page + '/' + p.startOffset}>
         <button onClick={() => open(p)}>
@@ -75,12 +80,6 @@ export function Search({ docs, excluded, open }: Props) {
           <span>{p.text}</span>
         </button>
       </li>)}</ol>
-      {!!context.length && <details>
-        <summary>Model context preview · {context.length} passages · stays local</summary>
-        {context.map(c => <p key={c.documentId + '/' + c.page + '/' + c.startOffset}>
-          <strong>PDF {docs.findIndex(d => d.documentId === c.documentId) + 1} · p. {c.page} </strong>{c.text}
-        </p>)}
-      </details>}
     </>}
   </section>
 }

@@ -91,7 +91,7 @@ export class RetrievalIndex {
   }
 }
 
-// Phase 4 will consume these records. Recheck scope before constructing any context.
+// The local retrieval demo uses offsets to check selection independently of AI.
 export function buildContext(hits: Hit[], selected: Set<string>) {
   return hits.filter(h => selected.has(h.passage.documentId)).slice(0, 5).map(({ passage }) => ({
     documentId: passage.documentId, page: passage.page, startOffset: passage.startOffset,

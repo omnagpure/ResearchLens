@@ -94,7 +94,7 @@ function App() {
           <path d="m20 20 6 6M10 12h8m-8 4h5" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
         </svg> ResearchLens
       </div>
-      <span className="local">Local session</span>
+      <span className="local">Local search</span>
     </div></header>
     <main className={'wrap' + (dragging ? ' dragging' : '')}
       onDragOver={e => { e.preventDefault(); if (!busy) setDragging(true) }}
@@ -159,7 +159,7 @@ function App() {
         </div> :
           <section className="placeholder">{busy ? 'Reading your files…' : 'Add a readable PDF to inspect its passages.'}</section>}
       </div>}
-      <footer>Files stay in this tab. Refreshing or closing it clears the library.</footer>
+      <footer>PDFs stay in this tab. Only an explicit AI request shares excerpts. Refresh to clear your library.</footer>
     </main>
   </>
 }

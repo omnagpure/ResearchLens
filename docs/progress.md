@@ -1,5 +1,22 @@
 # Progress log
 
+## 24 December 2026 · Phase 4 · Ready for review
+
+The [answer demo](../scripts/answers.mjs) passed offline and with the live Cloudflare Workers AI binding through local Wrangler. Both runs used BM25 over the three public papers. Only the approved public questions and retrieved excerpts were used for live testing. No public deployment or billing change was made.
+
+| Final live run | Prompt bytes | Input tokens | Output tokens | Neurons | Round trip |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Q05 · BERT corpora | 6,031 | 1,448 | 249 | 33.118 | 1,706 ms |
+| Q09 · MMLU ranking | 5,128 | 1,275 | 253 | 30.082 | 1,382 ms |
+
+Q05 returned two citations. The script reopened BERT pages 14 and 5, reconstructed both passage ranges and checked the quotations against the PDF text. Page 5 names BooksCorpus (800M words) and English Wikipedia (2,500M words). Q09 explicitly declined the ranking with zero claims and zero rejected citations.
+
+The table covers the final successful pair only. Earlier Q05 attempts during integration also consumed quota. Wrangler initially rejected an exported model constant. The live binding returned a chat completion envelope, and the model rewrote source text when asked to copy it. The Worker now reads the final message and resolves sentence keys against the supplied evidence. The browser checks the returned quotes again.
+
+All 22 tests passed, including invalid IDs, partial evidence, unrelated quotations, truncated replies, consent and rate limits. The Phase 1 checks, ingestion demo and retrieval comparison passed again. TypeScript and Vite built successfully with a 731.80 kB main bundle warning. The two request timings exclude local retrieval and browser rendering. Browser interaction remains unverified. The request limiter is local to one Worker isolate. Wider evaluation and a shared deployment limit remain future work.
+
+Phase 5 awaits review and approval.
+
 ## 24 December 2026 · Phase 3 · Ready for review
 
 Implemented BM25, local MiniLM embeddings, cosine similarity and reciprocal rank fusion. The library can restrict search by file ID and preview the passages that would be available to a later answer step. No answer model or paid API was called.
@@ -19,8 +36,6 @@ BM25 led this small development sample. All modes missed the Transformer hardwar
 - Q05 placed BERT page 5 second in the hybrid list. Excluding BERT removed its passages from all rankings and the preview, including context built from the old list. Removing and restoring the selection required zero new encoder inputs. The full run encoded 202 passages and eight queries.
 - All 11 automated tests passed. TypeScript and Vite production builds passed with a main bundle size warning. The compiled worker ran in a simulated web worker environment with the actual local model and WebAssembly. It returned 384-dimensional normalized vectors. The development server served the model, tokenizer and worker. Full browser interaction remains unverified.
 - The model is loaded locally using Hugging Face Tokenizers and ONNX Runtime Web directly. First-use CPU cost depends on the device. If model loading fails, the interface offers BM25 and a retry. Generated weights, user documents and extracted passages remain outside Git.
-
-Phase 4 awaits approval.
 
 ## 24 December 2026 · Phase 2 · Complete
 

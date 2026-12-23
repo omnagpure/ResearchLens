@@ -1,5 +1,16 @@
 # Learning guide
 
+## Phase 4 · From ranked passages to cited sentences
+
+1. [The answer panel](../src/AnswerPanel.tsx) rechecks the selected file IDs and keeps a local map from temporary labels such as `S4` to the PDF, page, offsets and highlight rectangles. Editing the question or changing the search scope clears the panel. Only clicking **Ask Cloudflare AI** submits a request.
+2. [The grounding code](../src/grounding.ts) measures the whole serialized model input in UTF-8, including the instructions, sentence keys and JSON schema. The question can use up to 1 KiB. Whole passages are omitted when needed to fit 8 KiB. The preview flags omissions.
+3. [The Worker](../worker/index.ts) checks the request and asks the model to select sentence keys. The model sees untrusted text in a separate data message and has no tools. In the BM25 demo, `S4.1` selects the first sentence from the fourth excerpt. The Worker looks up that sentence directly. A generated quotation cannot replace the original wording.
+4. The Worker and browser check that each quote matches the cited text after normalizing whitespace. They check boundaries and question terms, flag absent identifiers and filter some instruction-like text. Missing parts must come from the question. The browser resolves each citation to the original passage and highlights that passage on the page.
+
+An explicit refusal, a rejected quotation and a provider failure have different meanings. The first indicates insufficient evidence in the supplied excerpts. The second means a check failed. The third leaves the question unanswered. Local reading and search remain available in each case.
+
+The English relevance checks are heuristics. They can miss synonyms, abbreviations and tables, and a matching word can appear in a sentence about a different experiment. Inspect the original context before drawing conclusions. A refusal about five excerpts does not establish that a fact is absent from the whole library.
+
 ## Phase 3 · How a question becomes a ranked list
 
 The [search panel](../src/Search.tsx) keeps the file being read separate from the checkboxes that define search scope. Two files with the same name have different IDs. Switching off a checkbox hides old results immediately. The reader may still show the page you were inspecting.
@@ -8,7 +19,7 @@ The [search panel](../src/Search.tsx) keeps the file being read separate from th
 2. [MiniLM](../src/embeddings.ts) maps text to 384 numbers using Hugging Face Tokenizers and ONNX Runtime Web. These run directly in a [local worker](../src/encoder.worker.ts). Each window contains up to 254 word pieces plus two special tokens. The encoder pools all unpadded token vectors across windows, then normalizes the result to unit length. The dot product of two such vectors is their cosine similarity.
 3. Hybrid search uses reciprocal rank fusion. A passage contributes `1 / (60 + rank)` for each list in which it appears, with ranks starting at one. A high position in both lists tends to help. On the development questions, keyword search found more labelled pages than fusion.
 4. The index caches term counts and embeddings by passage object in weak maps. Changing selection keeps the original passage objects. Changing the question reuses the document vectors. Aborted searches cannot publish late rankings. Removing a file releases its references so its entries can be collected.
-5. The context preview rechecks selected IDs before taking five passages. It retains opaque IDs, page numbers, text and offsets. Filenames stay in the reader. No request is sent. A generated answer, prompt size enforcement and evidence validation belong to Phase 4.
+5. The context preview rechecks selected IDs before taking five passages. Opening the preview sends no request. Filenames and offsets stay in the reader.
 
 Try an unfamiliar question. Semantic search can still return a nearest neighbour even if the paper never addresses the topic. A high rank alone is insufficient evidence for a claim.
 

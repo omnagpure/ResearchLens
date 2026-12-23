@@ -1,6 +1,6 @@
 # ResearchLens
 
-ResearchLens searches selected PDFs and highlights each result on its original page. **Phase 3 is ready for review.** Compare BM25 keyword search, MiniLM semantic search and hybrid ranking. Results are passages. Answer generation is planned for Phase 4.
+ResearchLens searches selected PDFs and highlights each result on its original page. **Phase 4 is ready for review.** Search locally or ask Cloudflare Workers AI to select supporting sentences. Each accepted quotation links to its source passage.
 
 ## Run the document library
 
@@ -14,9 +14,27 @@ npm run dev
 
 The model command requires `tar`. It verifies a pinned archive from the npm registry and installs the quantized [MiniLM model](https://huggingface.co/Xenova/all-MiniLM-L6-v2), tokenizer and license in the ignored `public/minilm/` directory. Run it before building for semantic search. BM25 works without the model.
 
-Choose or drop text PDFs and tick the files to search. Type a question, press Search and switch modes to compare the top five. Click a result to open its highlight. The first semantic or hybrid search loads the model and builds embeddings in a browser worker. Later searches reuse them. Clear the library, refresh or close the tab to discard the documents. No reader content goes to an AI service.
+Choose or drop text PDFs and tick the files to search. Type a question, press Search and switch modes to compare the top five. Click a result to open its highlight. The first semantic or hybrid search loads the model and builds embeddings in a browser worker. Later searches reuse them. Clear the library, refresh or close the tab to discard the documents. Search runs locally. Vite alone does not provide the AI endpoint.
 
 The limits are five files, 10 MiB and 100 pages per file, 30 MiB and 250 pages in total, and one million extracted UTF-16 code units. A rejected document leaves other files available. Scans without a text layer require optical character recognition (OCR) before importing. Export a decrypted copy of any password-protected file you are authorized to read.
+
+## Reproduce Phase 4
+
+Run the following commands after installing dependencies. The first downloads the three public papers if needed. The second tests retrieval, the Worker and citation lookup with fixed responses offline.
+
+```sh
+npm run papers
+npm run answers
+```
+
+For live answers use a Cloudflare Workers Free account with Workers AI access. Sign in with `npx wrangler@4.175.0 login` if needed. Run `npm run dev:ai` and open http://127.0.0.1:8787. The local server uses remote inference and consumes account quota. It does not deploy the app.
+
+Select the three public papers and choose BM25. Open **Preview what will be shared** after searching. Clicking **Ask Cloudflare AI** sends the question and up to five excerpts with temporary IDs and page numbers. PDF files and filenames stay local. Excerpts may contain sensitive information. Cancelling stops the wait and cannot recall data already sent.
+
+- Ask “Which two corpora did BERT use for pretraining and how many words did each contribute?” Follow the citation to BERT page 5 and check BooksCorpus (800M words) and English Wikipedia (2,500M words).
+- Ask “Which of the three papers reports the highest MMLU accuracy?” The expected result is insufficient evidence and no citation.
+
+To send both public questions and their retrieved evidence to the running Worker from a second terminal, run `npm run answers -- --live`. The [progress log](docs/progress.md) records the results. The [learning guide](docs/learning-guide.md) explains what verification can and cannot establish.
 
 ## Reproduce Phase 3
 
@@ -25,7 +43,7 @@ npm run papers
 npm run retrieval
 ```
 
-The demo uses the three public PDFs and model installed above. It compares the eight questions that have page labels. To repeat the selection check in the browser, search for “Which two corpora did BERT use for pretraining and how many words did each contribute?” Open the page 5 result in BERT. Untick BERT and check both the ranking and **Model context preview**. Neither should contain BERT passages. Tick it again to reuse its embeddings.
+The demo uses the three public PDFs and model installed above. It compares the eight questions that have page labels. To repeat the selection check in the browser, search for “Which two corpora did BERT use for pretraining and how many words did each contribute?” Open the page 5 result in BERT. Untick BERT and check both the ranking and **Preview what will be shared**. Neither should contain BERT passages. Tick it again to reuse its embeddings.
 
 The [progress log](docs/progress.md) records the measured results and misses. The [learning guide](docs/learning-guide.md) explains how rankings are calculated.
 

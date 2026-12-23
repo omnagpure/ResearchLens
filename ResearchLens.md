@@ -2,7 +2,7 @@
 
 **Goal** — Help readers ask questions about their own PDFs, compare findings across documents and verify each claim against the original page.
 
-**Status** — [Phase 3 retrieval ready for review](README.md). The hosting budget is ₹0. Performance figures below are targets to measure during development.
+**Status** — [Phase 4 grounded answers and citations ready for review](docs/progress.md). The hosting budget is ₹0. Performance figures below are targets to measure during development.
 
 ## How it works
 
