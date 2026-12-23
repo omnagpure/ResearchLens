@@ -1,10 +1,10 @@
+import { Button } from '@/components/ui/button'
 import { createRoot } from 'react-dom/client'
 import { useMemo, useRef, useState } from 'react'
 import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { ingest, type Entry } from './ingest.ts'
 import { Reader } from './Reader.tsx'
-import { Search } from './Search.tsx'
 import type { Passage } from './passages.ts'
 import './style.css'
 
@@ -82,9 +82,9 @@ function App() {
     if (!id || active === id) setActive('')
   }
 
-  const browse = <button className="primary" disabled={busy} onClick={() => input.current?.click()}>
+  const browse = <Button className="primary" disabled={busy} onClick={() => input.current?.click()}>
     <UploadIcon /> {items.length ? 'Add PDFs' : 'Choose PDFs'}
-  </button>
+  </Button>
   return <>
     <header><div className="wrap bar">
       <div className="brand">
@@ -94,7 +94,7 @@ function App() {
           <path d="m20 20 6 6M10 12h8m-8 4h5" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
         </svg> ResearchLens
       </div>
-      <span className="local">Local search</span>
+      <span className="local">Document reader</span>
     </div></header>
     <main className={'wrap' + (dragging ? ' dragging' : '')}
       onDragOver={e => { e.preventDefault(); if (!busy) setDragging(true) }}
@@ -105,7 +105,7 @@ function App() {
       <div className="bar heading">
         <div>
           <h1>Document library</h1>
-          <p>Search your papers and inspect passages on the original pages.</p>
+          <p>Read your papers and inspect passages on the original pages.</p>
         </div>
         {items.length > 0 && (busy
           ? <button onClick={() => batch.current?.abort()}>Cancel pending files</button>
@@ -152,14 +152,13 @@ function App() {
           </ul>
         </aside>
         {selected ? <div className="content">
-          <Search docs={ready} excluded={excluded} open={open}/>
           <div ref={reader}>
             <Reader key={selected.documentId} doc={selected} target={target} onNavigate={() => setTarget(undefined)} />
           </div>
         </div> :
           <section className="placeholder">{busy ? 'Reading your files…' : 'Add a readable PDF to inspect its passages.'}</section>}
       </div>}
-      <footer>PDFs stay in this tab. Only an explicit AI request shares excerpts. Refresh to clear your library.</footer>
+      <footer>PDFs stay in this tab. Refresh to clear your library.</footer>
     </main>
   </>
 }

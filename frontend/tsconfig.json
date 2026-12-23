@@ -7,9 +7,10 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "strict": true,
+    "paths": { "@/*": ["./src/*"] },
     "skipLibCheck": true,
     "jsx": "react-jsx",
     "types": ["vite/client"]
   },
-  "include": ["src", "worker"]
+  "include": ["src"]
 }

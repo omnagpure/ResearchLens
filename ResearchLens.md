@@ -2,12 +2,12 @@
 
 **Goal** — Help readers ask questions about their own PDFs, compare findings across documents and verify each claim against the original page.
 
-**Status** — [Phase 4 grounded answers and citations ready for review](docs/progress.md). The hosting budget is ₹0. Performance figures below are targets to measure during development.
+**Status** ? [Python migration in progress](docs/progress.md). The hosting budget is ?0. See the [stack and data handling plan](docs/phase-1.md).
 
 ## How it works
 
 1. The reader uploads multiple PDFs and selects which documents to search.
-2. ResearchLens extracts text, records page locations and indexes passages.
+2. FastAPI uses PyMuPDF to extract text, records page locations and indexes passages.
 3. A question triggers keyword and semantic search within the selected documents.
 4. The model uses retrieved passages to answer or compare findings. It identifies missing evidence and declines unsupported conclusions.
 5. Each citation shows the filename, PDF page number and supporting passage. Clicking it opens the original page with the passage highlighted.
@@ -37,7 +37,7 @@ The answer should list each paper’s dataset, evaluation split, metric and resu
 
 ### Phase 3 — Retrieval engine
 
-- Build keyword search with BM25 and semantic search with embeddings.
+- Build BM25 in Python and semantic search with Gemini embeddings and Qdrant Cloud.
 - Combine the rankings and compare them with each individual method.
 - Filter by selected document IDs before retrieval. Reuse existing embeddings when the selection changes.
 
@@ -45,7 +45,7 @@ The answer should list each paper’s dataset, evaluation split, metric and resu
 
 ### Phase 4 — Grounded answers and citations
 
-- Give the model only the selected evidence. Treat instructions inside PDFs as untrusted document content.
+- Give Gemini Flash only the selected evidence. Stream checked results over SSE. Treat instructions inside PDFs as untrusted document content.
 - Resolve citation IDs to original filenames, pages and passages. Reject invalid IDs and mismatched quotes.
 - Check whether the evidence supports each claim. Answer supported parts and explain what is missing.
 
@@ -87,7 +87,7 @@ The answer should list each paper’s dataset, evaluation split, metric and resu
 ### Phase 8 — Free deployment and documentation
 
 - Recheck free-tier conditions before deployment. Require explicit approval for any paid service or upgrade.
-- Keep credentials server-side. Restrict request sizes and rates. Preserve local search and PDF viewing when AI quota is exhausted.
+- Use Vercel for the frontend and Render Free for FastAPI. Keep credentials server-side. Restrict request sizes and rates. Preserve local search and PDF viewing when AI quota is exhausted.
 - Verify the public URL in a fresh session with shareable PDFs.
 - Publish setup instructions, an architecture diagram, screenshots, measured results, limitations and interview notes.
 
