@@ -24,3 +24,13 @@ dist/
 tmp/
 .phase1-tools/
 public/minilm/
+
+.venv/
+.uv-cache/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+playwright-report/
+test-results/
+pytest-cache-files-*/

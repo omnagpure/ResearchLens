@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { ingest, limits, readPages, validateFile, validatePages } from '../src/ingest.ts'
 import { splitPage, passageLimit } from '../src/passages.ts'
 
@@ -42,7 +42,7 @@ test('duplicate names, a scan and damaged files keep separate identities and pro
     if (!events.has(event.documentId)) events.set(event.documentId, [])
     events.get(event.documentId).push(event)
   })
-  t.after(() => Promise.all(docs.map(d => d.close())))
+  t.onTestFinished(() => Promise.all(docs.map(d => d.close())))
   assert.equal(docs.length, 2)
   assert.equal(events.size, 5)
   assert.notEqual(docs[0].documentId, docs[1].documentId)
@@ -122,7 +122,7 @@ test('cancelling pending files leaves completed documents usable', async t => {
   const docs = await ingest([fixture('a.pdf'), fixture('b.pdf')], [], e => {
     if (e.result) controller.abort()
   }, controller.signal)
-  t.after(() => Promise.all(docs.map(d => d.close())))
+  t.onTestFinished(() => Promise.all(docs.map(d => d.close())))
   assert.equal(docs.length, 1)
   assert.equal(docs[0].filename, 'a.pdf')
   assert.equal((await docs[0].pdf.getPage(1)).pageNumber, 1)
