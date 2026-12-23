@@ -1,5 +1,6 @@
 export type Region = { x: number; y: number; width: number; height: number }
 export type Excerpt = {
+  measures?: Array<Record<'method' | 'dataset' | 'metric' | 'split' | 'score', string>>
   page: number
   startOffset: number
   endOffset: number

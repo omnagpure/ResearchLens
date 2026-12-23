@@ -2,7 +2,7 @@
 export function fixture(name, image = false, text = 'Local test text') {
   const commands = image
     ? 'q 20 0 0 20 50 30 cm BI /W 1 /H 1 /CS /RGB /BPC 8 /F /AHx ID ff0000> EI Q'
-    : 'BT /F1 12 Tf 10 50 Td (' + text + ') Tj ET'
+    : 'BT /F1 ' + (text.length > 30 ? 4 : 12) + ' Tf 10 50 Td (' + text + ') Tj ET'
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',

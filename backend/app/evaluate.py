@@ -4,8 +4,9 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
+from .comparison import Evidence
 from .ingestion import extract
-from .retrieval import Passage, bm25
+from .retrieval import bm25
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -24,7 +25,13 @@ def corpus():
                 start, end = item["startOffset"], item["endOffset"]
                 assert page["text"][start:end] == item["text"] and item["regions"]
                 rows.append(
-                    Passage(documentId=key, page=page["page"], startOffset=start, text=item["text"])
+                    Evidence(
+                        documentId=key,
+                        page=page["page"],
+                        startOffset=start,
+                        text=item["text"],
+                        measures=item.get("measures", []),
+                    )
                 )
     return rows, names, spec["questions"]
 

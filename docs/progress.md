@@ -26,4 +26,22 @@ The offline public-paper demo used 5,859 prompt bytes for Q05 and 4,952 for Q09.
 
 All 21 Pytest tests, six Vitest tests and three Playwright tests passed locally. Headless Edge exercised an SSE answer, citation navigation and a refusal against FastAPI with a simulated Gemini response. TypeScript, Vite and Ruff passed. Vite reported a 765 kB main bundle. The test suite reported a Starlette test client deprecation and the expected local Qdrant index warning.
 
-There were no Gemini or Qdrant Cloud credentials in the project environment. Live model behavior, remote indexing, quota usage and provider latency are unverified. Docker was unavailable for a local image build. No services were provisioned or deployed. Phase 5 has not started.
+There were no Gemini or Qdrant Cloud credentials in the project environment. Live model behavior, remote indexing, quota usage and provider latency are unverified. Docker was unavailable for a local image build. No services were provisioned or deployed.
+
+## Phase 5 · Cross-document analysis
+
+The reader now compares two to five selected papers. Each populated cell links to its source passage. An optional Gemini review can supply missing details. Pairwise notes distinguish different evaluation settings, missing evidence, study design differences and possible disagreements.
+
+The [offline Q08 demo](../backend/app/compare_demo.py) selected five excerpts from 200 passages across three papers. All five fit in a 5,945-byte prompt. The comparison covered all three labelled pages. Ordinary BM25 search still found two of those pages and 9 of 11 labelled pages overall.
+
+| Paper | SQuAD 2.0 test F1 | Evidence |
+| --- | --- | --- |
+| Transformer | Missing | No supported result in the excerpts |
+| BERT-Large | 83.1 | PDF page 7, Table 3 |
+| RoBERTa | 89.8 | PDF page 9, Table 6 |
+
+RoBERTa page 8 describes SQuAD-only fine-tuning and BERT's additional QA data. The 6.7-point difference cannot isolate the effect of masking.
+
+All 38 Pytest, 9 Vitest and 5 Playwright tests passed locally. Headless Edge opened both highlighted score tables and the training-data passage, verified that Q09 produced no MMLU ranking, and exercised recovery after a simulated provider failure. The Phase 4 offline demo, Ruff lint and formatting checks, TypeScript and Vite passed. Vite warned about the 772 kB main bundle. Pytest reported the Starlette test client deprecation and the in-memory Qdrant index warning.
+
+Gemini responses and embeddings were simulated for automated tests. Qdrant ran in memory. Live provider behavior, quota usage and remote indexing remain unverified. Docker was unavailable. No deployment or Phase 6 work was performed.

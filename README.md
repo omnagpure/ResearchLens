@@ -1,6 +1,6 @@
 # ResearchLens
 
-ResearchLens helps readers check answers against the original pages of selected research papers. The migration to Python covers Phases 1–4. The previous implementation is preserved at `phase4-before-python`.
+ResearchLens helps readers compare research papers and check answers against the original PDF pages. The migration to Python covers Phases 1–5. The previous implementation is preserved at `phase4-before-python`.
 
 ## Run locally
 
@@ -32,7 +32,7 @@ Run `node scripts/papers.mjs` from the repository root to download the three pub
 
 Adding a PDF sends its bytes to FastAPI for extraction. The browser saves each PDF and its extracted pages in IndexedDB until you remove it, clear the library or clear site data. Use public, non-sensitive papers. Limits are five files, 10 MiB and 100 pages per file, 30 MiB and 250 pages overall, and a million extracted characters. Scans require OCR.
 
-For end-to-end tests install Chromium with `npx playwright install chromium` in `frontend` and run `npm run e2e`. The tests launch isolated local services on ports 15173 and 18001.
+For end-to-end tests install Chromium with `npx playwright install chromium` in `frontend` and run `npm run e2e`. To use an installed Edge browser in PowerShell, set `$env:PW_CHANNEL = 'msedge'` first. The tests launch local services on ports 15173 and 18001 with simulated Gemini responses. The public-paper test skips when the three evaluation PDFs are absent.
 
 ## Search
 
@@ -50,4 +50,16 @@ Search, expand **Preview the evidence**, then choose **Ask Gemini Flash**. The A
 
 From `backend`, run `uv run python -m app.demo` for the offline public-paper check. It uses fixed sentence selections. The optional `uv run python -m app.demo --live` sends the two public questions and their retrieved excerpts to Gemini and uses API quota. Expect the BERT corpus sizes on PDF page 5 and a refusal to rank the papers on MMLU.
 
-The current build is for local evaluation. Public deployment, authentication and shared rate limits are outside Phase 4.
+## Compare papers
+
+1. Select two to five PDFs, choose **Compare papers** and keep **BM25** for a local comparison without API keys. For PDFs saved before Phase 5, remove and re-add them from your original files to extract table positions.
+2. Name the dataset, split, metric and models. With the three public papers, try “Compare SQuAD 2.0 test F1 for BERT-Large and RoBERTa” and choose **Build comparison**.
+3. Follow a page link to check a value or inspect the excerpts below the table. **Missing** means the selected excerpts did not establish that value. Changing the question or selection clears the comparison.
+
+BERT-Large reports 83.1 on PDF page 7 and RoBERTa reports 89.8 on page 9. RoBERTa page 8 describes different fine-tuning data, so the 6.7-point gap cannot be attributed to masking alone. The Transformer paper has no supported score for this question.
+
+**Review with Gemini** optionally sends the question and up to five excerpts to Gemini Flash to fill gaps. The local table stays available if review fails. Semantic and hybrid retrieval use the separate cloud search settings above.
+
+After downloading the papers, run `uv run python -m app.compare_demo` in `backend` to check [Q08](evaluation/questions.json) offline. Adding `--live` sends the public question and excerpts to Gemini and uses API quota.
+
+The current build is for local evaluation. Public deployment, authentication and shared rate limits are planned for Phase 8.

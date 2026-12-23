@@ -6,16 +6,15 @@ const clean = (text: string) => text.replace(/\s+/gu, ' ').trim()
 
 // POST allows the excerpts to stay out of the URL. Decode incrementally because
 // a chunk boundary can split both an SSE record and a UTF-8 character.
-export async function readAnswer(response: Response, question: string, sources: Passage[],
-  onStart: (count: number) => void, onClaim: (claim: Citation) => void): Promise<Result> {
+export async function* readEvents(response: Response) {
   if (!response.ok || !response.body || !response.headers.get('content-type')?.startsWith('text/event-stream'))
     throw Error('Expected an answer stream from FastAPI.')
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-  let rest = '', count = 0, started = false
+  let rest = ''
   try {
     while (true) {
       const { value, done } = await reader.read()
-      if (done) throw Error('Answer stream interrupted. Please retry.')
+      if (done) return
       rest = (rest + value).replace(/\r\n/g, '\n')
       if (rest.length > 32768) throw Error('Answer stream exceeded the limit.')
       let end
@@ -27,26 +26,35 @@ export async function readAnswer(response: Response, question: string, sources: 
         if (!data) continue
         const item = JSON.parse(data)
         if (type === 'error') throw Error(item.message || 'Unable to verify the answer.')
-        if (type === 'start' && !started && Number.isInteger(item.omitted) &&
-          item.omitted >= 0 && item.omitted < sources.length) {
-          started = true
-          onStart(item.omitted)
-        } else if (started && type === 'claim') {
-          const { index, quote } = item
-          if (!Number.isInteger(index) || !sources[index] || ++count > 4 ||
-            typeof quote !== 'string' || !quote.trim() || quote.length > 1300 ||
-            !clean(sources[index].text).includes(quote))
-            throw Error('The quotation did not match the selected PDF.')
-          onClaim({ index, quote })
-        } else if (started && type === 'done' && Array.isArray(item.missing) &&
-          item.missing.length <= 5 && item.missing.every((part: unknown) =>
-            typeof part === 'string' && part.trim() && question.includes(part)) &&
-          Number.isInteger(item.rejected) && item.rejected >= 0) {
-          return { missing: item.missing, rejected: item.rejected }
-        } else throw Error('Unexpected response from the answer service.')
+        yield { type, item }
       }
     }
   } finally {
     await reader.cancel().catch(() => {})
   }
+}
+
+export async function readAnswer(response: Response, question: string, sources: Passage[],
+  onStart: (count: number) => void, onClaim: (claim: Citation) => void): Promise<Result> {
+  let count = 0, started = false
+  for await (const { type, item } of readEvents(response)) {
+    if (type === 'start' && !started && Number.isInteger(item.omitted) &&
+      item.omitted >= 0 && item.omitted < sources.length) {
+      started = true
+      onStart(item.omitted)
+    } else if (started && type === 'claim') {
+      const { index, quote } = item
+      if (!Number.isInteger(index) || !sources[index] || ++count > 4 ||
+        typeof quote !== 'string' || !quote.trim() || quote.length > 1300 ||
+        !clean(sources[index].text).includes(quote))
+        throw Error('The quotation did not match the selected PDF.')
+      onClaim({ index, quote })
+    } else if (started && type === 'done' && Array.isArray(item.missing) &&
+      item.missing.length <= 5 && item.missing.every((part: unknown) =>
+        typeof part === 'string' && part.trim() && question.includes(part)) &&
+      Number.isInteger(item.rejected) && item.rejected >= 0) {
+      return { missing: item.missing, rejected: item.rejected }
+    } else throw Error('Unexpected response from the answer service.')
+  }
+  throw Error('Answer stream interrupted. Please retry.')
 }

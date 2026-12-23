@@ -131,7 +131,7 @@ def cloud():
     )
 
 
-async def semantic(db, client, rows, question):
+async def semantic(db, client, rows, question, *, per_document=False):
     if not await db.collection_exists(COLLECTION):
         await db.create_collection(
             COLLECTION,
@@ -159,6 +159,17 @@ async def semantic(db, client, rows, question):
         ]
         await db.upsert(COLLECTION, points=points, wait=True)
     (vector,) = await gemini.embed(client, [question], query=True)
+    if per_document:
+        # A global top-k can leave a paper with no candidates even if it
+        # contains a relevant result. Reuse one query vector across filters.
+        groups = {}
+        for key, row in by_key.items():
+            groups.setdefault(row.documentId, []).append(key)
+        return {doc: await nearest(db, vector, ids) for doc, ids in groups.items()}
+    return await nearest(db, vector, keys)
+
+
+async def nearest(db, vector, keys):
     matches = await db.query_points(
         COLLECTION,
         query=vector,
@@ -167,7 +178,25 @@ async def semantic(db, client, rows, question):
         with_payload=False,
         with_vectors=False,
     )
-    return [(str(p.id), p.score) for p in matches.points if str(p.id) in by_key]
+    allowed = set(keys)
+    return [(str(p.id), p.score) for p in matches.points if str(p.id) in allowed]
+
+
+async def vector_ranks(data, rows, consent, *, per_document=False):
+    if consent != "embed":
+        raise HTTPException(403, "Embedding consent required.")
+    if not settings().gemini_api_key:
+        raise HTTPException(503, "Gemini is not configured. Use BM25.")
+    db = cloud()
+    try:
+        async with index_lock, httpx.AsyncClient() as client:
+            return await semantic(db, client, rows, data.question, per_document=per_document)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(502, "Cloud search unavailable. Use BM25.") from exc
+    finally:
+        await db.close()
 
 
 @router.post("/api/search")
@@ -175,21 +204,8 @@ async def search(data: Search, x_researchlens_consent: str = Header("")):
     rows = data.eligible()
     ranks = bm25(rows, data.question)
     if data.mode != "keyword":
-        if x_researchlens_consent != "embed":
-            raise HTTPException(403, "Embedding consent required.")
-        if not settings().gemini_api_key:
-            raise HTTPException(503, "Gemini is not configured. Use BM25.")
-        db = cloud()
-        try:
-            async with index_lock, httpx.AsyncClient() as client:
-                semantic_ranks = await semantic(db, client, rows, data.question)
-            ranks = semantic_ranks if data.mode == "semantic" else fuse(ranks[:50], semantic_ranks)
-        except HTTPException:
-            raise
-        except Exception as exc:
-            raise HTTPException(502, "Cloud search unavailable. Use BM25.") from exc
-        finally:
-            await db.close()
+        semantic_ranks = await vector_ranks(data, rows, x_researchlens_consent)
+        ranks = semantic_ranks if data.mode == "semantic" else fuse(ranks[:50], semantic_ranks)
     by_key = {p.key(): p for p in rows}
     return [
         {"score": score, **by_key[key].model_dump(exclude={"text"})} for key, score in ranks[:5]

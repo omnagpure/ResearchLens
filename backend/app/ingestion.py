@@ -7,6 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 import pymupdf as pdf
 from fastapi import APIRouter, HTTPException, Request
 
+from .tables import table_cells
+
 router = APIRouter()
 # Serialize access to the native library in each API process.
 _pdf_worker = ThreadPoolExecutor(max_workers=1)
@@ -65,12 +67,14 @@ def read_page(page):
         lines = {}
         for _, _, line, box in runs[start:stop]:
             lines[line] = lines[line] | box if line in lines else box
+        cells = table_cells(text, runs[start:stop])
         passages.append(
             {
                 "page": page.number + 1,
                 "startOffset": first,
                 "endOffset": end,
                 "text": text[first:end],
+                **({"measures": cells} if cells else {}),
                 "regions": [r for box in lines.values() if (r := region(box, page))],
             }
         )

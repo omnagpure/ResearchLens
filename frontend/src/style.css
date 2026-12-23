@@ -105,3 +105,43 @@ canvas { width: 100%; display: block }
 }
 
 }
+
+@layer components {
+  .actions { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin-bottom: 16px }
+  .actions button { border: none; background: transparent; color: var(--muted); border-radius: 0; padding: 3px 2px 11px; font-weight: 600; border-bottom: 3px solid transparent }
+  .actions [aria-pressed=true] { color: var(--green); border-color: var(--green) }
+  .compare-tip { margin-bottom: 12px }
+  .comparison { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line) }
+  .comparison h2 { font: 25px/1.2 Georgia, serif; letter-spacing: -.02em }
+  .comparison .summary { margin: 6px 0 14px }
+  .matrix { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px }
+  .matrix table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 14px }
+  .matrix td, .matrix th { padding: 11px 13px; vertical-align: top; border-bottom: 1px solid #e2eae5; overflow-wrap: anywhere }
+  .matrix tr:last-child td, .matrix tr:last-child th { border-bottom: none }
+  .matrix thead th { background: #e8f4ee; font-weight: 600 }
+  .matrix thead span { display: block; color: var(--green); font: 600 11px/1.65 system-ui; letter-spacing: .08em }
+  .matrix th:first-child { position: sticky; left: 0; width: 109px; min-width: 92px; border-right: 1px solid var(--line) }
+  .matrix tbody th { background: #f7faf8; font-weight: 600; color: #435d55 }
+  .matrix td { min-width: 175px; max-width: 340px }
+  .matrix td + td, .matrix thead th + th + th { border-left: 1px solid #e2eae5 }
+  .matrix .score td { background: #f6faf7 }
+  .matrix .score td span:not(.missing) { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--green) }
+  .matrix .missing { color: #65736d; font-size: 13px; font-style: italic }
+  .cite { color: #12584f; background: #e6f3ec; border: 0; padding: 2px 6px; font-size: 12px; border-radius: 5px; white-space: nowrap }
+  .cite:enabled:hover { background: #c5e6d7; text-decoration: underline }
+  .interpretation { margin-top: 12px; border-left: 3px solid #377b68; padding: 10px 14px; background: #f3f8f5 }
+  .interpretation.different, .interpretation.design, .interpretation.conflict { border-color: #cf8a29; background: #fff8ea }
+  .interpretation p, .assist p { margin-top: 4px; color: #304c43 }
+  .interpretation .bar { gap: 6px }
+  .evidence-list { max-height: 320px; overflow-y: auto }
+  .evidence-list summary { font-weight: 600; color: var(--green); padding: 6px 0 }
+  .evidence-list > div { border-top: 1px solid var(--line); padding: 12px 0 }
+  .evidence-list p { font: 16px/1.5 Georgia, serif }
+  .assist { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px }
+  .assist > div { flex: 1 1 280px }
+  @media (max-width: 650px) {
+    .matrix td, .matrix th { padding: 9px }
+    .matrix td { min-width: 152px }
+    .actions { gap: 10px; font-size: 14px }
+  }
+}

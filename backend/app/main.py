@@ -3,13 +3,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from . import answers, ingestion, retrieval
+from . import answers, comparison, ingestion, retrieval
 from .config import settings
 
 app = FastAPI(title="ResearchLens")
 app.include_router(ingestion.router)
 app.include_router(retrieval.router)
 app.include_router(answers.router)
+app.include_router(comparison.router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings().frontend_origin],
@@ -22,7 +23,13 @@ app.add_middleware(
 async def request_limits(request: Request, call_next):
     # The PDF endpoint reads its stream with a separate 10 MiB cap. JSON
     # bodies are buffered by FastAPI, so bound them before parsing.
-    limits = {"/api/search": 7 * 1024 * 1024, "/api/answer": 32768, "/api/forget": 1024}
+    limits = {
+        "/api/search": 7 * 1024 * 1024,
+        "/api/answer": 32768,
+        "/api/forget": 1024,
+        "/api/compare/evidence": 8 * 1024 * 1024,
+        "/api/compare": 256 * 1024,
+    }
     limit = limits.get(request.url.path)
     if request.method == "POST" and limit:
         size = request.headers.get("content-length", "")

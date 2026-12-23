@@ -1,4 +1,6 @@
 import { AnswerPanel } from './AnswerPanel'
+import { ComparisonPanel } from './ComparisonPanel'
+import { evidence, resolveSources, validateReport, type Comparison } from './comparison'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { api, checked } from './api'
@@ -15,6 +17,8 @@ export function Search({ docs, excluded, open }: Props) {
   const [query, setQuery] = useState('')
   const [mode, setMode] = useState<keyof typeof modes>('keyword')
   const [hits, setHits] = useState<Hit[]>()
+  const [comparing, setComparing] = useState(false)
+  const [comparison, setComparison] = useState<Comparison>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const active = useRef<AbortController | null>(null)
@@ -29,6 +33,7 @@ export function Search({ docs, excluded, open }: Props) {
     active.current?.abort()
     active.current = null
     setHits(undefined)
+    setComparison(undefined)
     setError('')
     setPending(false)
   }
@@ -40,20 +45,27 @@ export function Search({ docs, excluded, open }: Props) {
     setPending(true)
     try {
       const rows = selected.flatMap(d => d.readable.flatMap(page => page.passages))
-      const passages = rows.map(({ documentId, page, startOffset, text }) => ({ documentId, page, startOffset, text }))
+      const passages = comparing ? rows.map(evidence) :
+        rows.map(({ documentId, page, startOffset, text }) => ({ documentId, page, startOffset, text }))
       if (cloud) {
         const status = await checked(await fetch(api('health'), { signal: controller.signal }))
         if (!(await status.json()).vectors) throw Error('Cloud search is not configured. Use BM25.')
         await markIndexed(scope)
       }
-      const response = await checked(await fetch(api('search'), {
+      const response = await checked(await fetch(api(comparing ? 'compare/evidence' : 'search'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(cloud ? { 'X-ResearchLens-Consent': 'embed' } : {}) },
         body: JSON.stringify({ question: query.trim(), mode, selected: scope, passages }),
         signal: controller.signal, cache: 'no-store', redirect: 'error'
       }))
-      const matches: Match[] = await response.json()
+      const data = await response.json()
       if (controller.signal.aborted) return
+      if (comparing) {
+        const sources = resolveSources(data.sources, rows)
+        setComparison({ sources, report: validateReport(data, scope, sources) })
+        return
+      }
+      const matches: Match[] = data
       setHits(matches.flatMap(hit => {
         const passage = rows.find(row => row.documentId === hit.documentId &&
           row.page === hit.page && row.startOffset === hit.startOffset)
@@ -67,11 +79,18 @@ export function Search({ docs, excluded, open }: Props) {
   }
 
   return <section aria-label="Passage search" className="search">
+    <div className="actions" role="group" aria-label="Research mode">
+      <button aria-pressed={!comparing} onClick={() => { reset(); setComparing(false) }}>Find passages</button>
+      <button aria-pressed={comparing} onClick={() => { reset(); setComparing(true) }}>Compare papers</button>
+    </div>
+    {comparing && <p className="compare-tip">{scope.length < 2 ? 'Select at least two PDFs to compare.' :
+      'Ask for a shared dataset, split and metric. Each selected paper gets its own column.'}</p>}
     <form onSubmit={e => { e.preventDefault(); if (!pending) void run() }}>
-      <input type="search" placeholder="Ask about the selected papers" aria-label="Search passages"
+      <input type="search" placeholder={comparing ? 'Compare SQuAD 2.0 test F1 for BERT-Large and RoBERTa' : 'Ask about the selected papers'} aria-label="Search passages"
         maxLength={512} value={query} onChange={e => { reset(); setQuery(e.target.value) }} />
       {pending ? <Button type="button" variant="outline" onClick={reset}>Cancel</Button> :
-        <Button disabled={!scope.length || !query.trim()}>{cloud ? 'Search with Gemini' : 'Search'}</Button>}
+        <Button disabled={scope.length < (comparing ? 2 : 1) || !query.trim()}>
+          {cloud ? 'Search with Gemini' : comparing ? 'Build comparison' : 'Search'}</Button>}
     </form>
     <div className="bar filters">
       <div className="modes">{(Object.keys(modes) as (keyof typeof modes)[]).map(key =>
@@ -84,6 +103,8 @@ export function Search({ docs, excluded, open }: Props) {
       : 'BM25 searches selected text on the Python server without calling an AI provider.'}</p>
     {pending && <p role="status">{cloud ? 'Checking vectors and ranking selected passages…' : 'Ranking passages…'}</p>}
     {error && <p className="warning" role="alert">{error}</p>}
+    {comparison && <ComparisonPanel initial={comparison} docs={selected}
+      question={query.trim()} open={open} numberOf={numberOf} />}
     {hits && hits.length > 0 && <AnswerPanel question={query.trim()} sources={hits.map(h => h.passage)}
       scope={scope} open={open} numberOf={numberOf} />}
     {hits && <>

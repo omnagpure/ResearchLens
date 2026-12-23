@@ -2,7 +2,7 @@
 
 import json
 
-from app import answers, gemini
+from app import answers, comparison, gemini
 from app.config import Settings
 from app.main import app
 
@@ -17,6 +17,12 @@ async def fixture_call(client, method, payload):
         if "MMLU" in question
         else {"claims": ["S1.1"], "missing": []}
     )
+    if "cells" in payload["generationConfig"]["responseJsonSchema"]["properties"]:
+        result = {
+            "cells": [
+                {"source": "S1", "field": "limitation", "value": "Further validation is needed."}
+            ]
+        }
     return {
         "candidates": [
             {"finishReason": "STOP", "content": {"parts": [{"text": json.dumps(result)}]}}
@@ -25,4 +31,5 @@ async def fixture_call(client, method, payload):
 
 
 answers.settings = lambda: Settings(gemini_api_key="dummy")
+comparison.settings = answers.settings
 gemini.call = fixture_call

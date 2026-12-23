@@ -2,14 +2,14 @@
 
 **Goal** — Help readers ask questions about their own PDFs, compare findings across documents and verify each claim against the original page.
 
-**Status** — [Python migration through Phase 4](docs/progress.md). The hosting budget is ₹0. See the [stack and data handling plan](docs/phase-1.md).
+**Status** — [Python migration through Phase 5](docs/progress.md). The hosting budget is ₹0. See the [stack and data handling plan](docs/phase-1.md).
 
 ## How it works
 
 1. The reader uploads multiple PDFs and selects which documents to search.
 2. FastAPI extracts text with PyMuPDF and records page locations for each passage.
 3. A question triggers keyword and semantic search within the selected documents.
-4. The model uses retrieved passages to answer or compare findings. It identifies missing evidence and declines unsupported conclusions.
+4. Gemini selects supporting sentences for answers. For comparisons, the API builds a cited table from each paper’s evidence and flags gaps or differing study conditions. Readers can request a Gemini review to fill missing details.
 5. Each citation shows the filename, PDF page number and supporting passage. Clicking it opens the original page with the passage highlighted.
 
 **Example question** — “Which papers tested their models on the same dataset, and which reported the highest accuracy?”
@@ -57,7 +57,7 @@ The answer should list each paper’s dataset, evaluation split, metric and resu
 - Produce a table of methods, datasets, metrics, findings and limitations with citations.
 - Distinguish genuine disagreements from differences in study design. Label missing values explicitly.
 
-**Demo** — Compare three papers and explain why two reported scores may be unsuitable for direct comparison.
+**Demo** — [Compare three papers](README.md#compare-papers) and explain why two reported scores may be unsuitable for direct comparison.
 
 ### Phase 6 — Frontend and integration
 
