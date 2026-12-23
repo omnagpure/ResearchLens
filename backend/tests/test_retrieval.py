@@ -96,3 +96,31 @@ def test_embedding_payload_and_quota(monkeypatch):
             assert exc.value.status_code == 429
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("mode", ["semantic", "hybrid"])
+def test_cloud_search_route_filters_before_embedding(monkeypatch, mode):
+    calls = []
+
+    async def fake(client, texts, query=False):
+        calls.append(texts)
+        return [[1.0] * gemini.DIMENSIONS for _ in texts]
+
+    monkeypatch.setattr(gemini, "embed", fake)
+    monkeypatch.setattr(retrieval, "cloud", lambda: AsyncQdrantClient(":memory:"))
+    monkeypatch.setattr(retrieval, "settings", lambda: Settings(gemini_api_key="dummy"))
+    body = {
+        "mode": mode,
+        "question": "training",
+        "selected": [str(b)],
+        "passages": [
+            row(a, "private").model_dump(mode="json"),
+            row(b, "training paper").model_dump(mode="json"),
+        ],
+    }
+    response = TestClient(app).post(
+        "/api/search", json=body, headers={"X-ResearchLens-Consent": "embed"}
+    )
+    assert response.status_code == 200
+    assert calls == [["training paper"], ["training"]]
+    assert [item["documentId"] for item in response.json()] == [str(b)]

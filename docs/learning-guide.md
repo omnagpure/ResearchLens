@@ -17,3 +17,11 @@ Start with [the API](../backend/app/main.py) and [the reader](../frontend/src/ma
 The [Gemini adapter](../backend/app/gemini.py) requests 768-dimensional vectors with distinct query and document prefixes. A point ID depends on a random document ID, page, offset and text. Qdrant reuses existing vectors, limits cosine search to the current point IDs and returns no stored document text. RRF adds `1 / (60 + rank)` across the two top-50 lists and takes five results. The browser looks up the originals using document ID, page and offset.
 
 The local API uses one process to serialize vector updates and deletions. Production deployment will need access controls, shared request limits and a cleanup policy for abandoned sessions.
+
+## Phase 4 · Verified answers
+
+[The answer endpoint](../backend/app/answers.py) accepts a question of up to 1 KiB and checks that every submitted passage belongs to the selection. It constructs an 8 KiB prompt by adding whole excerpts. The model sees temporary sentence IDs, page numbers and text. It has no tools. The browser keeps the filename and highlight coordinates.
+
+The model selects sentence IDs and identifies missing parts using phrases from the question. FastAPI looks up the original wording, checks boundaries, rejects invalid keys and filters unrelated or instruction-like text. The English relevance rules are conservative heuristics. Shared terms alone cannot prove a conclusion. Tables, fragmented lines and abbreviations can cause false rejections.
+
+[The stream reader](../frontend/src/stream.ts) handles UTF-8 characters split between chunks. The server starts the stream with an omission count, waits for the structured selection, then emits an event for each accepted quotation and a final summary. The browser checks each quote against the corresponding passage before showing it. A rejected selection, an unsupported question and a provider error produce different messages. Quota failures leave BM25 and the reader available.

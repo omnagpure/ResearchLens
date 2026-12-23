@@ -1,3 +1,4 @@
+import { AnswerPanel } from './AnswerPanel'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { api, checked } from './api'
@@ -83,6 +84,8 @@ export function Search({ docs, excluded, open }: Props) {
       : 'BM25 searches selected text on the Python server without calling an AI provider.'}</p>
     {pending && <p role="status">{cloud ? 'Checking vectors and ranking selected passages…' : 'Ranking passages…'}</p>}
     {error && <p className="warning" role="alert">{error}</p>}
+    {hits && hits.length > 0 && <AnswerPanel question={query.trim()} sources={hits.map(h => h.passage)}
+      scope={scope} open={open} numberOf={numberOf} />}
     {hits && <>
       <p role="status">{hits.length ? 'Top passages' : 'No matching passages.'}</p>
       <ol>{hits.map(({ passage: p, score }, i) =>

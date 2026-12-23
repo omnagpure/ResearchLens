@@ -2,12 +2,12 @@
 
 **Goal** — Help readers ask questions about their own PDFs, compare findings across documents and verify each claim against the original page.
 
-**Status** ? [Python migration in progress](docs/progress.md). The hosting budget is ?0. See the [stack and data handling plan](docs/phase-1.md).
+**Status** — [Python migration through Phase 4](docs/progress.md). The hosting budget is ₹0. See the [stack and data handling plan](docs/phase-1.md).
 
 ## How it works
 
 1. The reader uploads multiple PDFs and selects which documents to search.
-2. FastAPI uses PyMuPDF to extract text, records page locations and indexes passages.
+2. FastAPI extracts text with PyMuPDF and records page locations for each passage.
 3. A question triggers keyword and semantic search within the selected documents.
 4. The model uses retrieved passages to answer or compare findings. It identifies missing evidence and declines unsupported conclusions.
 5. Each citation shows the filename, PDF page number and supporting passage. Clicking it opens the original page with the passage highlighted.

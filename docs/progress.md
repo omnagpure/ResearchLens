@@ -19,3 +19,11 @@ Six API tests and three Vitest tests passed. Headless Edge passed a Playwright c
 BM25 matched 9 of 11 labelled document and page pairs in the top five across eight supported questions. Q01 missed the Transformer hardware page. Q08 found two of three labelled pages. Q05 ranked BERT page 5 fourth. Excluding BERT removed it from the rankings.
 
 Ten Pytest, four Vitest and two Playwright tests passed. The production build passed with a size warning. The semantic tests used real in-memory Qdrant and simulated vectors. The Gemini request and quota tests used a mock HTTP transport. No cloud keys were configured, so live vector quality and free-tier usage remain unmeasured.
+
+## Phase 4 · Grounded answers
+
+The offline public-paper demo used 5,859 prompt bytes for Q05 and 4,952 for Q09. All five retrieved excerpts fit in each case. The fixed selection for Q05 resolved to BERT page 5 and verified BooksCorpus (800M words) and English Wikipedia (2,500M words). The Q09 fixture declined the unsupported MMLU ranking with no citations.
+
+All 21 Pytest tests, six Vitest tests and three Playwright tests passed locally. Headless Edge exercised an SSE answer, citation navigation and a refusal against FastAPI with a simulated Gemini response. TypeScript, Vite and Ruff passed. Vite reported a 765 kB main bundle. The test suite reported a Starlette test client deprecation and the expected local Qdrant index warning.
+
+There were no Gemini or Qdrant Cloud credentials in the project environment. Live model behavior, remote indexing, quota usage and provider latency are unverified. Docker was unavailable for a local image build. No services were provisioned or deployed. Phase 5 has not started.
