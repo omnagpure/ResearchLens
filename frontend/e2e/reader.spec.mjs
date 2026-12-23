@@ -23,3 +23,17 @@ test('extract, highlight, restore offline and delete', async ({ page }) => {
   await page.reload()
   await expect(page.getByText('Drop your PDFs here')).toBeVisible()
 })
+
+test('BM25 searches only selected files and opens the matching page', async ({ page }) => {
+  await upload(page)
+  const input = page.getByRole('searchbox')
+  await input.fill('local')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const result = page.locator('.search li button').first()
+  await expect(result).toContainText('sample.pdf')
+  await result.click()
+  await expect(page.locator('.passages [aria-pressed=true]')).toContainText('Local test text')
+  await page.getByRole('checkbox').uncheck()
+  await expect(result).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeDisabled()
+})

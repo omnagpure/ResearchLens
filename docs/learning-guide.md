@@ -9,3 +9,11 @@ Start with [the API](../backend/app/main.py) and [the reader](../frontend/src/ma
 [PyMuPDF](../backend/app/ingestion.py) reads words in the PDF's internal order. The extractor inserts spaces and groups words into passages of up to 900 Unicode code points on one page. Offsets refer to this normalized Python string. A code point can occupy two JavaScript UTF-16 units, so the reader uses the returned text and geometry directly. Each line rectangle is rotated into the displayed orientation and divided by page dimensions.
 
 [IndexedDB](../frontend/src/library.ts) saves each File with its extraction and random ID. Restoring the library reads those records locally and opens each original in PDF.js. PDFs with identical names remain separate. Textless pages need OCR and reading order depends on how the PDF was authored.
+
+## Phase 3 · Ranking
+
+[Search](../frontend/src/Search.tsx) sends only selected passages to [FastAPI](../backend/app/retrieval.py). FastAPI filters IDs again. BM25 computes term frequencies, document frequencies and average passage length over the selection. An exact keyword in a short passage can outrank a related phrase.
+
+The [Gemini adapter](../backend/app/gemini.py) requests 768-dimensional vectors with distinct query and document prefixes. A point ID depends on a random document ID, page, offset and text. Qdrant reuses existing vectors, limits cosine search to the current point IDs and returns no stored document text. RRF adds `1 / (60 + rank)` across the two top-50 lists and takes five results. The browser looks up the originals using document ID, page and offset.
+
+The local API uses one process to serialize vector updates and deletions. Production deployment will need access controls, shared request limits and a cleanup policy for abandoned sessions.

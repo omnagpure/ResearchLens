@@ -1,6 +1,7 @@
+import { Search } from './Search'
 import { Button } from '@/components/ui/button'
 import { createRoot } from 'react-dom/client'
-import { forget, savedFiles, type Saved } from "./library"
+import { cleanupCloud, dropDocuments, savedFiles, type Saved } from "./library"
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
@@ -58,6 +59,7 @@ function App() {
   const [notice, setNotice] = useState('')
   const [restoring, setRestoring] = useState(true)
   useEffect(() => {
+    void cleanup()
     savedFiles().then(saved => add(saved.map(row => row.file), saved))
       .catch(() => setNotice('Browser storage unavailable.'))
       .finally(() => setRestoring(false))
@@ -81,8 +83,21 @@ function App() {
     }
   }
 
-  function remove(id?: string) {
-    void forget(id).catch(() => setNotice('Could not remove saved data. Clear site storage to retry.'))
+  const [cleanupFailed, setCleanupFailed] = useState(false)
+  async function cleanup() {
+    try { await cleanupCloud(); setCleanupFailed(false) }
+    catch { setCleanupFailed(true) }
+  }
+  async function remove(id?: string) {
+    setNotice('')
+    const ids = id ? [id] : items.map(row => row.documentId)
+    try {
+      await dropDocuments(ids, id)
+    } catch {
+      setNotice('Could not confirm deletion. Check cloud and browser storage, then retry.')
+      return
+    }
+    void cleanup()
     for (const doc of ready) {
       if (!id || doc.documentId === id) void doc.close().catch(() => {})
     }
@@ -122,6 +137,7 @@ function App() {
           ? <button onClick={() => batch.current?.abort()}>Cancel pending files</button>
           : browse)}
       </div>
+      {cleanupFailed && <p role="alert">Cloud deletion pending. <button onClick={cleanup}>Retry deletion</button></p>}
       {notice && <p role="alert">{notice}</p>}
       {!items.length ? <section className="drop">
         <svg width="106" height="92" viewBox="0 0 106 92" fill="none" aria-hidden="true">
@@ -164,6 +180,8 @@ function App() {
           </ul>
         </aside>
         {selected ? <div className="content">
+          <Search key={JSON.stringify([ready.map(d => d.documentId), [...excluded]])}
+            docs={ready} excluded={excluded} open={open} />
           <div ref={reader}>
             <Reader key={selected.documentId} doc={selected} target={target} onNavigate={() => setTarget(undefined)} />
           </div>

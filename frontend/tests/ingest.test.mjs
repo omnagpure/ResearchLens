@@ -75,3 +75,17 @@ test('cancelling pending files leaves completed documents usable', async t => {
   assert.equal(docs[0].filename, 'a.pdf')
   assert.equal((await docs[0].pdf.getPage(1)).pageNumber, 1)
 })
+
+test('cloud deletion can retry after local files are removed', async () => {
+  const { markIndexed, dropDocuments, cleanupCloud } = await import('../src/library.ts')
+  const ids = [crypto.randomUUID()]
+  await markIndexed(ids)
+  await dropDocuments(ids)
+  fetch.mockResolvedValueOnce(Response.json({}, { status: 502 }))
+  await assert.rejects(cleanupCloud)
+  fetch.mockResolvedValueOnce(Response.json({ removed: true }))
+  await cleanupCloud()
+  assert.deepEqual(JSON.parse(fetch.mock.calls.at(-1)[1].body), { documents: ids })
+  await cleanupCloud()
+  assert.equal(fetch.mock.calls.length, 2)
+})

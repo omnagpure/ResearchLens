@@ -33,3 +33,11 @@ Run `node scripts/papers.mjs` from the repository root to download the three pub
 Adding a PDF sends its bytes to FastAPI for extraction. The browser saves each PDF and its extracted pages in IndexedDB until you remove it, clear the library or clear site data. Use public, non-sensitive papers. Limits are five files, 10 MiB and 100 pages per file, 30 MiB and 250 pages overall, and a million extracted characters. Scans require OCR.
 
 For end-to-end tests install Chromium with `npx playwright install chromium` in `frontend` and run `npm run e2e`. The tests launch isolated local services on ports 15173 and 18001.
+
+## Search
+
+BM25 works with no keys. To enable remote semantic and hybrid search, copy `backend/.env.example` to `backend/.env` and set `GEMINI_API_KEY`, `QDRANT_URL` (HTTPS cluster URL) and `QDRANT_API_KEY`. Restart FastAPI. Use only free quotas. Keep credentials out of Vite and Git.
+
+Search with Gemini sends selected, uncached passages and the question to the [Gemini embedding API](https://ai.google.dev/gemini-api/docs/embeddings). Qdrant stores vectors and opaque IDs in `researchlens_gemini2_768_v1`. Removing a paper queues vector deletion, with retry on reload. Clearing site data directly cannot delete remote vectors.
+
+After downloading the evaluation papers run `uv run python -m app.evaluate` from `backend` to check BM25 against the labelled pages.

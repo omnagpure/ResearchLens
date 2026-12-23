@@ -1,0 +1,225 @@
+"""Python retrieval pipeline. Only selected passages enter either ranking."""
+
+import asyncio
+import math
+import re
+import unicodedata
+from collections import Counter
+from typing import Literal
+from uuid import UUID, uuid5
+
+import httpx
+from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from qdrant_client import AsyncQdrantClient, models
+
+from . import gemini
+from .config import settings
+
+router = APIRouter()
+# A deletion must finish after any in-flight indexing on this single-process API.
+index_lock = asyncio.Lock()
+COLLECTION = "researchlens_gemini2_768_v1"
+STOP = {
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "by",
+    "did",
+    "do",
+    "does",
+    "for",
+    "from",
+    "how",
+    "in",
+    "is",
+    "it",
+    "of",
+    "on",
+    "or",
+    "that",
+    "the",
+    "to",
+    "was",
+    "were",
+    "what",
+    "which",
+    "with",
+}
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Question(Model):
+    question: str = Field(min_length=1, max_length=1024)
+
+    @field_validator("question")
+    @classmethod
+    def validate_query(cls, value):
+        if not value.strip() or len(value.encode()) > 1024:
+            raise ValueError("Invalid question size")
+        return value.strip()
+
+
+class Passage(Model):
+    documentId: UUID
+    page: int = Field(ge=1, le=100)
+    startOffset: int = Field(ge=0, le=1_000_000)
+    text: str = Field(min_length=1, max_length=900)
+
+    def key(self):
+        return str(uuid5(self.documentId, f"{self.page}/{self.startOffset}/{self.text}"))
+
+
+class Search(Question):
+    mode: Literal["keyword", "semantic", "hybrid"]
+    selected: list[UUID] = Field(min_length=1, max_length=5)
+    passages: list[Passage] = Field(min_length=1, max_length=2500)
+
+    def eligible(self):
+        rows = [p for p in self.passages if p.documentId in self.selected]
+        if not rows or sum(len(p.text) for p in rows) > 1_000_000:
+            raise HTTPException(422, "Invalid selection or library size.")
+        return rows
+
+
+def terms(text):
+    normalized = unicodedata.normalize("NFKC", text).casefold()
+    normalized = re.sub(r"(?<=\w)-\s+(?=\w)", "", normalized)
+    return [t for t in re.findall(r"[^\W_]+(?:\.\d+)?", normalized) if t not in STOP]
+
+
+def bm25(rows: list[Passage], question: str):
+    counts = [Counter(terms(p.text)) for p in rows]
+    average = sum(c.total() for c in counts) / len(rows) or 1
+    weights = {}
+    for term in dict.fromkeys(terms(question)):
+        frequency = sum(term in c for c in counts)
+        weights[term] = math.log1p((len(rows) - frequency + 0.5) / (frequency + 0.5))
+    hits = []
+    for row, c in zip(rows, counts):
+        norm = 1.2 * (0.25 + 0.75 * c.total() / average)
+        score = sum(weight * c[t] * 2.2 / (c[t] + norm) for t, weight in weights.items() if c[t])
+        if score:
+            hits.append((row.key(), score))
+    return sorted(hits, key=lambda hit: -hit[1])
+
+
+def fuse(*rankings):
+    scores = Counter()
+    for ranking in rankings:
+        for position, (key, _) in enumerate(ranking, 1):
+            scores[key] += 1 / (60 + position)
+    return scores.most_common()
+
+
+def cloud():
+    cfg = settings()
+    if not cfg.qdrant_url.startswith("https://") or not cfg.qdrant_api_key:
+        raise HTTPException(503, "Qdrant Cloud is not configured. Use BM25.")
+    return AsyncQdrantClient(
+        url=cfg.qdrant_url,
+        api_key=cfg.qdrant_api_key.get_secret_value(),
+        check_compatibility=False,
+        timeout=20,
+    )
+
+
+async def semantic(db, client, rows, question):
+    if not await db.collection_exists(COLLECTION):
+        await db.create_collection(
+            COLLECTION,
+            vectors_config=models.VectorParams(
+                size=gemini.DIMENSIONS, distance=models.Distance.COSINE
+            ),
+        )
+        await db.create_payload_index(COLLECTION, "document", models.PayloadSchemaType.KEYWORD)
+    by_key = {row.key(): row for row in rows}
+    # Reuse stored vectors on later questions. Only opaque IDs are stored as payload.
+    keys = list(by_key)
+    for i in range(0, len(keys), 64):
+        chunk = keys[i : i + 64]
+        existing = await db.retrieve(COLLECTION, ids=chunk, with_payload=False, with_vectors=False)
+        known = {str(point.id) for point in existing}
+        missing = [key for key in chunk if key not in known]
+        if not missing:
+            continue
+        vectors = await gemini.embed(client, [by_key[key].text for key in missing])
+        points = [
+            models.PointStruct(
+                id=key, vector=vector, payload={"document": str(by_key[key].documentId)}
+            )
+            for key, vector in zip(missing, vectors, strict=True)
+        ]
+        await db.upsert(COLLECTION, points=points, wait=True)
+    (vector,) = await gemini.embed(client, [question], query=True)
+    matches = await db.query_points(
+        COLLECTION,
+        query=vector,
+        query_filter=models.Filter(must=[models.HasIdCondition(has_id=keys)]),
+        limit=min(50, len(keys)),
+        with_payload=False,
+        with_vectors=False,
+    )
+    return [(str(p.id), p.score) for p in matches.points if str(p.id) in by_key]
+
+
+@router.post("/api/search")
+async def search(data: Search, x_researchlens_consent: str = Header("")):
+    rows = data.eligible()
+    ranks = bm25(rows, data.question)
+    if data.mode != "keyword":
+        if x_researchlens_consent != "embed":
+            raise HTTPException(403, "Embedding consent required.")
+        if not settings().gemini_api_key:
+            raise HTTPException(503, "Gemini is not configured. Use BM25.")
+        db = cloud()
+        try:
+            async with index_lock, httpx.AsyncClient() as client:
+                semantic_ranks = await semantic(db, client, rows, data.question)
+            ranks = semantic_ranks if data.mode == "semantic" else fuse(ranks[:50], semantic_ranks)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(502, "Cloud search unavailable. Use BM25.") from exc
+        finally:
+            await db.close()
+    by_key = {p.key(): p for p in rows}
+    return [
+        {"score": score, **by_key[key].model_dump(exclude={"text"})} for key, score in ranks[:5]
+    ]
+
+
+class Removal(Model):
+    documents: list[UUID] = Field(min_length=1, max_length=5)
+
+
+@router.post("/api/forget")
+async def forget(data: Removal):
+    db = cloud()
+    try:
+        async with index_lock:
+            await delete_vectors(db, data)
+        return {"removed": True}
+    except Exception as exc:
+        raise HTTPException(502, "Could not remove cloud vectors.") from exc
+    finally:
+        await db.close()
+
+
+async def delete_vectors(db, data):
+    if await db.collection_exists(COLLECTION):
+        selection = models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="document", match=models.MatchAny(any=[str(d) for d in data.documents])
+                )
+            ]
+        )
+        await db.delete(COLLECTION, points_selector=selection, wait=True)
