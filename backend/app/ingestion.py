@@ -63,7 +63,7 @@ def recognize(page, words):
     return page.get_text("words", textpage=layer, sort=False)
 
 
-def read_page(page, words):
+def read_page(page, words, *, strategy="sentence"):
     # Word positions and page text are built in the same pass. Offsets count
     # Unicode code points in this normalized string, never PDF file bytes.
     parts, runs = [], []
@@ -88,6 +88,7 @@ def read_page(page, words):
         first = runs[start][0]
         stop = start
         sentence = None
+        paragraph = None
         while stop < len(runs) and runs[stop][1] - first <= WINDOW:
             end = runs[stop][1]
             stop += 1
@@ -95,8 +96,17 @@ def read_page(page, words):
                 r'[.!?]["”)]?$', text[max(0, end - 2) : end]
             ):
                 sentence = stop
-        if stop < len(runs) and sentence:
-            stop = sentence
+            if (
+                end - first >= WINDOW // 2
+                and stop < len(runs)
+                and runs[stop - 1][2][0] != runs[stop][2][0]
+            ):
+                paragraph = stop
+        if stop < len(runs):
+            if strategy == "paragraph":
+                stop = paragraph or sentence or stop
+            elif strategy == "sentence":
+                stop = sentence or stop
         end = runs[stop - 1][1]
         lines = {}
         for _, _, line, box in runs[start:stop]:
@@ -116,7 +126,7 @@ def read_page(page, words):
     return {"page": page.number + 1, "text": text, "passages": passages}
 
 
-def extraction_steps(data: bytes):
+def extraction_steps(data: bytes, *, strategy="sentence"):
     if b"%PDF-" not in data[:1024]:
         raise HTTPException(422, "Expected a PDF.")
     try:
@@ -154,7 +164,7 @@ def extraction_steps(data: bytes):
                         warnings.append(f"Page {index + 1} could not be processed with OCR.")
                         if not words:
                             continue
-                result = read_page(page, words)
+                result = read_page(page, words, strategy=strategy)
                 if recognized:
                     result["ocr"] = True
             except (RuntimeError, ValueError, pdf.FileDataError):
@@ -183,9 +193,9 @@ def extraction_steps(data: bytes):
     yield {"result": result}
 
 
-def extract(data: bytes):
+def extract(data: bytes, *, strategy="sentence"):
     # The original JSON API and the offline evaluation use the same iterator.
-    for step in extraction_steps(data):
+    for step in extraction_steps(data, strategy=strategy):
         if "result" in step:
             return step["result"]
 

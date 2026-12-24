@@ -4,6 +4,7 @@
     "B": {"title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding", "file": "1810.04805v2.pdf", "pages": 16},
     "R": {"title": "RoBERTa: A Robustly Optimized BERT Pretraining Approach", "file": "1907.11692v1.pdf", "pages": 13}
   },
+  "heldOut": ["Q23", "Q24", "Q25", "Q26", "Q27", "Q28", "Q29", "Q30", "Q31", "Q32", "Q33", "Q34"],
   "questions": [
     {
       "id": "Q01",
@@ -85,6 +86,155 @@
       "answer": "The papers provide no H100 latency measurements. Training times on other hardware cannot answer this question.",
       "evidence": [],
       "missing": "Single-H100 inference benchmarks"
+    },
+    {
+      "id": "Q11",
+      "question": "How many parallel attention heads does the Transformer use in its standard multi-head attention layer?",
+      "answer": "Eight parallel attention heads.",
+      "evidence": [{"doc":"T","page":5}]
+    },
+    {
+      "id": "Q12",
+      "question": "Which activation function did BERT use instead of the standard ReLU?",
+      "answer": "GELU.",
+      "evidence": [{"doc":"B","page":13}]
+    },
+    {
+      "id": "Q13",
+      "question": "How many English news articles were collected for CC-NEWS and when were they crawled?",
+      "answer": "63 million articles from September 2016 to February 2019.",
+      "evidence": [{"doc":"R","page":3}]
+    },
+    {
+      "id": "Q14",
+      "question": "What are the input and inner-layer dimensions of the Transformer's feed-forward network?",
+      "answer": "512 input and 2048 inner units.",
+      "evidence": [{"doc":"T","page":5}]
+    },
+    {
+      "id": "Q15",
+      "question": "What vocabulary size did BERT use for WordPiece embeddings?",
+      "answer": "30,000 tokens.",
+      "evidence": [{"doc":"B","page":4}]
+    },
+    {
+      "id": "Q16",
+      "question": "How did RoBERTa handle unanswerable questions during SQuAD V2.0 fine-tuning?",
+      "answer": "A jointly trained binary classifier predicts answerability.",
+      "evidence": [{"doc":"R","page":4}]
+    },
+    {
+      "id": "Q17",
+      "question": "What were the hidden sizes and total parameter counts for BERTBASE and BERTLARGE?",
+      "answer": "Base used 768 and 110M parameters. Large used 1024 and 340M parameters.",
+      "evidence": [{"doc":"B","page":3}]
+    },
+    {
+      "id": "Q18",
+      "question": "Compare the training hardware used by the Transformer and RoBERTa authors.",
+      "answer": "The Transformer used eight P100 GPUs. RoBERTa used 1024 V100 GPUs.",
+      "evidence": [{"doc":"T","page":7},{"doc":"R","page":7}]
+    },
+    {
+      "id": "Q19",
+      "question": "What is RoBERTa's reported score on the GSM8K benchmark?",
+      "answer": "No GSM8K scores are reported.",
+      "evidence": [],
+      "missing": "No GSM8K scores are reported."
+    },
+    {
+      "id": "Q20",
+      "question": "How many kilowatt-hours of electricity did BERT pretraining consume?",
+      "answer": "Training energy in kWh is absent.",
+      "evidence": [],
+      "missing": "Training energy in kWh is absent."
+    },
+    {
+      "id": "Q21",
+      "question": "How many warmup steps were used with the Transformer's Adam optimizer?",
+      "answer": "4,000 steps.",
+      "evidence": [{"doc":"T","page":7}]
+    },
+    {
+      "id": "Q22",
+      "question": "What is the maximum length of a FULL-SENTENCES input in the RoBERTa experiments?",
+      "answer": "512 tokens.",
+      "evidence": [{"doc":"R","page":5}]
+    },
+    {
+      "id": "Q23",
+      "question": "What label smoothing value was used during Transformer training?",
+      "answer": "0.1.",
+      "evidence": [{"doc":"T","page":8}]
+    },
+    {
+      "id": "Q24",
+      "question": "How many TPU chips were used to train BERTBASE and BERTLARGE respectively?",
+      "answer": "16 chips for Base and 64 chips for Large.",
+      "evidence": [{"doc":"B","page":13}]
+    },
+    {
+      "id": "Q25",
+      "question": "How much uncompressed text was in RoBERTa's five pretraining corpora combined?",
+      "answer": "Over 160 GB.",
+      "evidence": [{"doc":"R","page":3}]
+    },
+    {
+      "id": "Q26",
+      "question": "Why did the Transformer authors choose sinusoidal positional encodings over learned embeddings?",
+      "answer": "They might extrapolate to longer sequences than seen during training.",
+      "evidence": [{"doc":"T","page":6}]
+    },
+    {
+      "id": "Q27",
+      "question": "What sequence length did BERT use for the first 90% of pre-training steps?",
+      "answer": "128 tokens.",
+      "evidence": [{"doc":"B","page":13}]
+    },
+    {
+      "id": "Q28",
+      "question": "How many candidate answers does the RACE task provide for each question according to RoBERTa?",
+      "answer": "Four candidates.",
+      "evidence": [{"doc":"R","page":9}]
+    },
+    {
+      "id": "Q29",
+      "question": "Compare BERT's WordPiece vocabulary size with RoBERTa's byte-level BPE vocabulary size.",
+      "answer": "BERT used 30K tokens and RoBERTa used 50K subword units.",
+      "evidence": [{"doc":"B","page":4},{"doc":"R","page":6}]
+    },
+    {
+      "id": "Q30",
+      "question": "What kind of hardware and training duration did BERT and RoBERTa report for their large models?",
+      "answer": "BERT-Large used 16 Cloud TPUs for four days. RoBERTa used 1024 V100 GPUs for about a day.",
+      "evidence": [{"doc":"B","page":13},{"doc":"R","page":7}]
+    },
+    {
+      "id": "Q31",
+      "question": "How many sentence pairs were in the Transformer's WMT 2014 English-German training dataset?",
+      "answer": "About 4.5 million.",
+      "evidence": [{"doc":"T","page":7}]
+    },
+    {
+      "id": "Q32",
+      "question": "Which quantization bit width gave the best BERT inference accuracy on mobile phones?",
+      "answer": "No mobile quantization experiment is reported.",
+      "evidence": [],
+      "missing": "No mobile quantization experiment is reported."
+    },
+    {
+      "id": "Q33",
+      "question": "How much did the Transformer authors pay for their GPU training run in US dollars?",
+      "answer": "No dollar cost for their training run is given.",
+      "evidence": [],
+      "missing": "No dollar cost for their training run is given."
+    },
+    {
+      "id": "Q34",
+      "question": "Which paper reports the highest HumanEval pass@1 score?",
+      "answer": "None reports HumanEval results.",
+      "evidence": [],
+      "missing": "None reports HumanEval results."
     }
   ]
 }

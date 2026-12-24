@@ -87,3 +87,11 @@ Tests initially found clipping and misplaced highlights at 90 and 270 degrees. F
 Headless Edge used real OCR and a simulated Gemini answer to cite 240 volunteers on a scanned page, opened its highlight, restored the PDF without another upload and compared a scanned 80 F1 score with a native 86 F1 score. The three public text PDFs still yielded 200 passages with BM25 finding 9 of 11 labelled pages in the top five. Offline answer and comparison demos passed.
 
 All 59 Pytest, 11 Vitest and 12 Playwright tests passed. Ruff lint and format checks, TypeScript and Vite passed. The existing Starlette and local Qdrant warnings remain. Vite reported a 792 kB main bundle. Live Gemini, deployment resource limits and broader recognition accuracy were not tested.
+
+## Phase 7 · Testing and performance
+
+The [evaluation](phase-7.md) covers 34 public-paper questions with 12 held out. Fixed, sentence and paragraph boundaries tied on held-out hybrid recall at 9/11 pages. Semantic search also found 9/11 and BM25 found 8/11. Retained the existing sentence boundaries. Live embeddings used an isolated local Qdrant index.
+
+All 20 displayed quotes matched their cited PDF pages and 19 directly supported requested facts. Gemini Flash-Lite answered after the primary model reached its limit. The app correctly refused all seven unsupported questions but returned supported material for only 17/27 answerable questions. Supported first quotes took 3.44 seconds at the median and 6.75 seconds at p95. The five-second target was missed. Cold workspace load, ranking and highlighting met their p95 targets.
+
+PDF.js now loads on demand. The initial script fell from 794 to 309 kB. Updated the browser checks for the carbon-black default and remembered theme, and kept browser worker configuration out of Node. All 69 Pytest, 11 Vitest and 13 Playwright regression tests passed, as did Ruff checks, TypeScript, Vite and both offline demos. Pytest still reports the Starlette test client deprecation and the local Qdrant payload-index warning. No deployment was performed.

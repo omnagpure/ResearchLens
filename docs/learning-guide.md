@@ -73,3 +73,13 @@ The API flattens display rotation on the temporary copy before [PyMuPDF OCR](htt
 The browser requests newline-delimited JSON from `POST /api/extract`. The server sends the page number, total and OCR flag before processing each page. It returns the complete extraction or an error in the last record. Existing JSON clients still receive the original single response. One worker owns PDF operations. A disconnect stops further pages and schedules cleanup behind any running OCR call.
 
 [The upload client](../frontend/src/ingest.ts) stores the finished extraction in IndexedDB. OCR flags travel with passages in the browser. Answer, comparison and vector requests retain their existing field selections. The [synthetic scan fixture](../backend/tests/scan_fixture.py) rasterizes printed English text before testing recognition. No source PDFs are checked in.
+
+## Phase 7 · Measuring retrieval and answers
+
+[Passage construction](../backend/app/ingestion.py) keeps each passage on one page and caps it at 900 characters. Fixed windows stop at the last word that fits. Sentence windows prefer the last sentence ending after 450 characters. Paragraph windows prefer a change of PDF text block after 450 characters, then fall back to a sentence or word boundary. PDF blocks approximate paragraphs. A table row or caption can also form a block. The app uses sentence windows.
+
+[The benchmark](../backend/app/benchmark.py) counts distinct required document-page pairs in the first five passages. Five hits on one page earn one match. On a question requiring two papers, a hit in one paper covers only half the required documents even when it includes several relevant passages. The comparison route also selects useful rows and study conditions, so its balanced selection is reported separately.
+
+An exact quote can come from an alternative valid page, and a correct page can still contain a quote that does not answer the question. [The audit](../backend/app/answer_audit.py) checks quotation identity separately from reference-page agreement and per-claim review. Compare the answerable-question success rate with the unsupported-question refusal rate. Refusing everything would score perfectly on the latter.
+
+The upload screen now imports PDF.js when a document is opened. The [browser benchmark](../frontend/bench/performance.spec.mjs) separately measures the empty screen and reopening saved files so the deferred cost remains visible. See the [results](phase-7.md) and [reproduction steps](../evaluation/README.md).

@@ -5,14 +5,10 @@ import { Button } from '@/components/ui/button'
 import { createRoot } from 'react-dom/client'
 import { cleanupCloud, dropDocuments, savedFiles, type Saved } from './library'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { ingest, type Entry } from './ingest.ts'
 import { Reader, Thumbnail } from './Reader.tsx'
 import type { Passage } from './passages.ts'
 import './style.css'
-
-GlobalWorkerOptions.workerSrc = workerUrl
 
 function Status({ item }: { item: Entry }) {
   if (item.error) return <span className="warning">{item.error}</span>

@@ -189,8 +189,9 @@ test('keyboard navigation, collapsible panels and a remembered theme', async ({ 
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: '../tmp/welcome.png' })
   }
-  await page.getByRole('button', { name: 'Use dark theme' }).click()
+  await page.getByRole('button', { name: 'Use light theme' }).click()
   await upload(page)
+  await page.getByRole('button', { name: 'Use dark theme' }).click()
   await expect(page.getByRole('button', { name: 'Use light theme' })).toBeVisible()
   const header = page.getByRole('banner')
   await expect(header).toContainText('1 document')
@@ -337,6 +338,8 @@ test('quick guides work on desktop and small screens', async ({ page }) => {
   await expect(guide.getByRole('heading')).toHaveText('Compare documents')
   await page.keyboard.press('Escape')
   await page.getByRole('heading', { name: 'Find answers in your documents.' }).click()
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(10, 10, 10)')
+  await page.getByRole('button', { name: 'Use light theme' }).click()
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 850 })
     await expect(page.getByRole('button', { name: 'Choose PDFs' })).toBeInViewport()
@@ -346,7 +349,8 @@ test('quick guides work on desktop and small screens', async ({ page }) => {
   }
   await page.getByRole('button', { name: 'Use dark theme' }).click()
   const choose = page.getByRole('button', { name: 'Choose PDFs' })
-  await expect(choose).toHaveCSS('background-color', 'rgb(237, 232, 221)')
+  await expect(choose).toHaveCSS('background-color', 'rgb(237, 237, 237)')
+  await expect(choose).toHaveCSS('box-shadow', /96, 165, 255/)
   await expect(choose).toHaveCSS('transition-duration', '0s')
   if (process.env.RESEARCHLENS_SCREENSHOTS) {
     await page.screenshot({ path: '../tmp/home-night.png' })

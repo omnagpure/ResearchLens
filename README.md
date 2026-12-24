@@ -1,6 +1,6 @@
 # ResearchLens
 
-ResearchLens helps readers search and compare PDFs, from manuals and agreements to reports and research papers. Each citation opens the original page. The migration to Python covers Phases 1–6. The previous implementation is preserved at `phase4-before-python`.
+ResearchLens helps readers search and compare PDFs, from manuals and agreements to reports and research papers. Each citation opens the original page. See the [Phase 7 performance report](docs/phase-7.md) and [benchmark instructions](evaluation/README.md). The previous implementation is preserved at `phase4-before-python`.
 
 ## Run locally
 

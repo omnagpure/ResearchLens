@@ -11,12 +11,12 @@ from .retrieval import bm25
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def corpus():
+def corpus(strategy="sentence"):
     spec = json.loads((ROOT / "evaluation/questions.json").read_text(encoding="utf8"))
     rows, names = [], {}
     for name, source in spec["documents"].items():
         path = ROOT / "tmp/papers" / source["file"]
-        doc = extract(path.read_bytes())
+        doc = extract(path.read_bytes(), strategy=strategy)
         assert doc["pages"] == source["pages"]
         key = uuid4()
         names[key] = name
@@ -38,11 +38,14 @@ def corpus():
 
 def evaluate():
     rows, names, questions = corpus()
+    held_out = json.loads((ROOT / "evaluation/questions.json").read_text(encoding="utf8"))[
+        "heldOut"
+    ]
     index = {r.key(): r for r in rows}
     count = total = 0
     print(len(rows), "passages")
     for question in questions:
-        if not question["evidence"]:
+        if question["id"] in held_out or not question["evidence"]:
             continue
         labels = {(e["doc"], e["page"]) for e in question["evidence"]}
         matches = [index[key] for key, _ in bm25(rows, question["question"])[:5]]

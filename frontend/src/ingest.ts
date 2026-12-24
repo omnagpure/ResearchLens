@@ -1,4 +1,5 @@
-import { getDocument, PasswordException, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import type { Page, Passage, Extraction } from './passages'
 import { api, checked } from './api'
 import { save, type Saved } from './library'
@@ -86,6 +87,9 @@ async function openFile(file: File, entry: Entry, current: Usage[], publish: (en
   if (!new TextDecoder().decode(data.subarray(0, 1024)).includes('%PDF-'))
     throw new FileProblem('The file contents do not look like a PDF.')
 
+  const { getDocument, PasswordException, GlobalWorkerOptions } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  signal.throwIfAborted()
+  if (typeof window !== 'undefined') GlobalWorkerOptions.workerSrc = workerUrl
   const task = getDocument({ data, verbosity: 0 })
   const close = () => task.destroy()
   const cancel = () => { void close().catch(() => {}) }
