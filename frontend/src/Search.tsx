@@ -9,7 +9,7 @@ import type { DocumentData } from './ingest'
 import type { Passage } from './passages'
 import { markIndexed } from './library'
 
-type Props = { docs: DocumentData[]; excluded: Set<string>; open: (p: Passage) => void }
+type Props = { docs: DocumentData[]; excluded: Set<string>; current?: Passage; open: (p: Passage) => void }
 type Hit = { passage: Passage; score: number }
 type Match = Pick<Passage, 'documentId' | 'page' | 'startOffset'> & { score: number }
 const modes = { keyword: 'Keyword', semantic: 'Semantic', hybrid: 'Hybrid' }
@@ -60,7 +60,7 @@ function Progress({ stage, cloud }: { stage: string; cloud: boolean }) {
   </div>
 }
 
-export function Search({ docs, excluded, open }: Props) {
+export function Search({ docs, excluded, current, open }: Props) {
   const [query, setQuery] = useState('')
   const [mode, setMode] = useState<keyof typeof modes>('keyword')
   const [comparing, setComparing] = useState(false)
@@ -182,7 +182,7 @@ export function Search({ docs, excluded, open }: Props) {
             <h3 role="status">{hits.length ? 'Top passages' : 'No matching passages. Try a different keyword.'}</h3>
             <ol>{hits.map(({ passage: p, score }, i) =>
               <li key={p.documentId + '/' + p.page + '/' + p.startOffset}>
-                <button onClick={() => open(p)}>
+                <button aria-current={current === p ? true : undefined} onClick={() => open(p)}>
                   <strong><b>{i + 1}</b>{p.filename}<small>{p.ocr && 'OCR · '}p. {p.page}</small><Icon name="external" size={15}/></strong>
                   <Snippet question={question} text={p.text}/>
                   <small>PDF {numberOf(p.documentId)} · {modes[mode]} {score.toFixed(4)}</small>

@@ -40,7 +40,7 @@ export function Welcome({ browse, privacy, onGuide }: {
           <small>30 MiB and 250 pages total · OCR for English scans</small>
         </div>
       </section>
-      <Folder/>
+      <div className="document-art" aria-hidden="true"><Folder/></div>
       <div className="features" role="group" aria-label="Quick guides">
         {guides.map(({ title, icon, hint }, i) => <button key={title} aria-haspopup="dialog"
           onClick={() => onGuide(i)}>

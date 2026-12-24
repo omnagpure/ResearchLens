@@ -1,6 +1,7 @@
 import { Icon, Logo } from './Icons'
 import { Guide, Welcome } from './Welcome'
 import { Search } from './Search'
+import { ReaderDivider, useReaderWidth } from './ReaderDivider'
 import { Button } from '@/components/ui/button'
 import { createRoot } from 'react-dom/client'
 import { cleanupCloud, dropDocuments, savedFiles, type Saved } from './library'
@@ -48,6 +49,8 @@ function App() {
   const [evidence, setEvidence] = useState<boolean>()
   const [reading, setReading] = useState(false)
   const reader = useRef<HTMLDivElement>(null)
+  const [readerWidth, changeReaderWidth] = useReaderWidth()
+  const resultButton = useRef<HTMLElement | null>(null)
   const help = useRef<HTMLDialogElement>(null)
   const [guide, setGuide] = useState<number | null>(null)
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
@@ -58,6 +61,8 @@ function App() {
   }, [dark])
 
   function open(passage: Passage) {
+    const origin = document.activeElement
+    resultButton.current = origin instanceof HTMLElement && origin.closest('.conversation') ? origin : null
     setActive(passage.documentId)
     setTarget({ passage })
     showReader()
@@ -71,6 +76,17 @@ function App() {
     setReading(false)
     setView('chat')
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.composer input')?.focus())
+  }
+  function backToResults() {
+    setReading(false)
+    setView('chat')
+    requestAnimationFrame(() => {
+      const button = resultButton.current
+      if (button?.isConnected) {
+        button.focus({ preventScroll: true })
+        button.scrollIntoView({ block: 'nearest' })
+      } else document.querySelector<HTMLInputElement>('.composer input')?.focus()
+    })
   }
   const selected = ready.find(d => d.documentId === active) ?? ready[0]
   const bytes = ready.reduce((sum, d) => sum + d.bytes, 0)
@@ -147,7 +163,7 @@ function App() {
           (e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) return
       if (e.key === '?') help.current?.showModal()
       else if (e.key === '/' && selected) focusSearch()
-      else if (e.key === 'Escape' && (reading || view === 'reader')) focusSearch()
+      else if (e.key === 'Escape' && (reading || view === 'reader')) backToResults()
       else return
       e.preventDefault()
     }
@@ -252,7 +268,7 @@ function App() {
               </footer>
             </aside>
             {selected ? <>
-              <div className="conversation">
+              <div className="conversation" style={{ flexGrow: evidence && !reading ? 100 - readerWidth : 1 }}>
                 <div className="bar heading">
                   <div className="row">
                     {!library && <button className="desktop icon" title="Show library" aria-label="Show library" onClick={() => {
@@ -264,14 +280,16 @@ function App() {
                   {!evidence && <button className="desktop link" onClick={showReader}><Icon name="book"/>Open reader</button>}
                 </div>
                 <Search key={JSON.stringify([ready.map(d => d.documentId), [...excluded]])}
-                  docs={ready} excluded={excluded} open={open} />
+                  docs={ready} excluded={excluded} open={open} current={target?.passage} />
               </div>
-              <div ref={reader} className={'evidence' + (evidence ? '' : ' collapsed')} tabIndex={-1} role="region" aria-label="PDF reader">
+              {evidence && !reading && <ReaderDivider width={readerWidth} change={changeReaderWidth}/>}
+              <div id="workspace-reader" style={{ '--reader-share': readerWidth } as React.CSSProperties} ref={reader} className={'evidence' + (evidence ? '' : ' collapsed')} tabIndex={-1} role="region" aria-label="PDF reader">
+                {target && <button className="back-results link" onClick={backToResults}>? Back to results</button>}
                 <div className="bar heading">
                   <h2><Icon name="book"/>Reader</h2>
                   <div className="row">
                     <button className="desktop icon" title={expandLabel} aria-label={expandLabel} aria-pressed={reading}
-                      onClick={() => setReading(!reading)}><Icon name={reading ? 'shrink' : 'expand'}/></button>
+                      onClick={() => reading ? backToResults() : setReading(true)}><Icon name={reading ? 'shrink' : 'expand'}/></button>
                     <button className="desktop icon" title="Close reader" aria-label="Close reader" onClick={() => { setEvidence(false); focusSearch() }}><Icon name="close"/></button>
                   </div>
                 </div>

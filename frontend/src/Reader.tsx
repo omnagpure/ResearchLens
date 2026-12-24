@@ -68,7 +68,7 @@ function Original({ doc, passage, zoom, target, highlight, expanded }: {
     {status && <p role="status">{status}</p>}
     <div className="paper" data-highlight={highlight} hidden={!!status} style={{ width: zoom + '%' }}>
       <canvas ref={canvas} aria-label={'Original PDF page ' + passage.page}/>
-      {passage.regions.map((r, i) => <i key={i} aria-hidden="true" style={{
+      {passage.regions.map((r, i) => <i key={passage.page + "/" + passage.startOffset + "/" + i} aria-hidden="true" style={{
         left: r.x * 100 + '%', top: r.y * 100 + '%', width: r.width * 100 + '%', height: r.height * 100 + '%'
       }} />)}
     </div>
