@@ -195,7 +195,7 @@ def test_review_consent_boundaries_and_stream(monkeypatch):
                 {"source": "S3", "field": "dataset", "value": "Atlas"},
                 {"source": "S1", "field": "finding", "value": "Invented result."},
             ]
-        }
+        }, "gemini-3.5-flash-lite"
 
     monkeypatch.setattr(answers, "choose", fake)
     response = client.post("/api/compare", json=body, headers=headers)
@@ -204,6 +204,7 @@ def test_review_consent_boundaries_and_stream(monkeypatch):
     start, done = response.text.strip().split("\n\n")
     assert start == 'event: start\ndata: {"omitted":0}'
     result = json.loads(done.removeprefix("event: done\ndata: "))
+    assert result["fallbackModel"] == "gemini-3.5-flash-lite"
     assert result["rejected"] == 4 and not result["rows"][1]
     assert result["rows"][0]["limitation"] == {"index": 0, "quote": "Further validation is needed."}
 

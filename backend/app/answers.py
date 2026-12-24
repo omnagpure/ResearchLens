@@ -164,7 +164,8 @@ async def choose(prompt):
     if candidate["finishReason"] != "STOP":
         raise ValueError
     parts = candidate["content"]["parts"]
-    return json.loads("".join(part["text"] for part in parts if not part.get("thought")))
+    selection = json.loads("".join(part["text"] for part in parts if not part.get("thought")))
+    return selection, raw.get("fallbackModel")
 
 
 def event(kind, value):
@@ -174,7 +175,7 @@ def event(kind, value):
 async def stream(data, prompt, lookup, omitted):
     yield event("start", {"omitted": omitted})
     try:
-        raw = await choose(prompt)
+        raw, fallback = await choose(prompt)
         claims, missing, rejected = verify(raw, data, lookup)
     except HTTPException as exc:
         yield event("error", {"message": exc.detail, "status": exc.status_code})
@@ -184,7 +185,10 @@ async def stream(data, prompt, lookup, omitted):
         return
     for claim in claims:
         yield event("claim", claim)
-    yield event("done", {"missing": missing, "rejected": rejected})
+    result = {"missing": missing, "rejected": rejected}
+    if fallback:
+        result["fallbackModel"] = fallback
+    yield event("done", result)
 
 
 # Per-process guard for local evaluation. Use shared limits before public deployment.

@@ -24,7 +24,9 @@ async def demo(live=False):
     print(len(answers.compact(prompt).encode()), "prompt bytes", len(allowed), "excerpts")
     result = report(data)
     if live:
-        raw = await answers.choose(prompt)
+        raw, fallback = await answers.choose(prompt)
+        if fallback:
+            print("Used fallback model", fallback)
         result = report(data, raw["cells"], allowed)
         print("Live Gemini review", len(raw["cells"]), "proposed cells")
     else:

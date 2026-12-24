@@ -512,7 +512,7 @@ def make_prompt(data):
 async def compare_stream(data, prompt, allowed):
     yield answers.event("start", {"omitted": len(data.passages) - len(allowed)})
     try:
-        raw = await answers.choose(prompt)
+        raw, fallback = await answers.choose(prompt)
         if (
             not isinstance(raw, dict)
             or not isinstance(raw.get("cells"), list)
@@ -520,6 +520,8 @@ async def compare_stream(data, prompt, allowed):
         ):
             raise ValueError
         result = report(data, raw["cells"], allowed)
+        if fallback:
+            result["fallbackModel"] = fallback
     except HTTPException as exc:
         yield answers.event("error", {"message": exc.detail})
         return

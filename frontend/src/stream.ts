@@ -1,7 +1,7 @@
 import type { Passage } from './passages'
 
 export type Citation = { index: number; quote: string }
-export type Result = { missing: string[]; rejected: number }
+export type Result = { missing: string[]; rejected: number; fallbackModel?: string }
 const clean = (text: string) => text.replace(/\s+/gu, ' ').trim()
 
 // POST allows the excerpts to stay out of the URL. Decode incrementally because
@@ -53,7 +53,8 @@ export async function readAnswer(response: Response, question: string, sources: 
       item.missing.length <= 5 && item.missing.every((part: unknown) =>
         typeof part === 'string' && part.trim() && question.includes(part)) &&
       Number.isInteger(item.rejected) && item.rejected >= 0) {
-      return { missing: item.missing, rejected: item.rejected }
+      return { missing: item.missing, rejected: item.rejected,
+        fallbackModel: typeof item.fallbackModel === 'string' ? item.fallbackModel : undefined }
     } else throw Error('Unexpected response from the answer service.')
   }
   throw Error('Answer stream interrupted. Please retry.')

@@ -15,7 +15,7 @@ type Props = {
 }
 
 export function ComparisonPanel({ initial, question, docs, numberOf, open }: Props) {
-  const [result, setResult] = useState<{ report: Comparison['report']; omitted: number }>()
+  const [result, setResult] = useState<Awaited<ReturnType<typeof readComparison>>>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const active = useRef<AbortController | null>(null)
@@ -138,6 +138,7 @@ export function ComparisonPanel({ initial, question, docs, numberOf, open }: Pro
     <div role="status">
       {pending && <p>Checking the excerpts for additional evidence…</p>}
       {error && <p className="warning">{error} Your comparison is still available.</p>}
+      {result?.fallbackModel && <p>Used {result.fallbackModel} because the primary model reached its quota.</p>}
       {!!result?.omitted && <p>{result.omitted} excerpts omitted from AI review to fit the prompt limit.</p>}
       {result && !populated.length && <p>No additional details could be verified.</p>}
       {!!rejected && <p className="warning">Some values failed verification and were withheld.</p>}

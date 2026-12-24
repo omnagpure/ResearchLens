@@ -19,6 +19,22 @@ GENERATION_TIMEOUT = 105
 MAX_ATTEMPTS = 3
 WINDOW = 62  # One minute plus headroom for network timing.
 TRANSIENT = {408, 429, 500, 502, 503, 504}
+# Shared by answers and comparisons in this API process. Never applies to embeddings.
+cooldowns: dict[str, float] = {}
+
+
+def fallback_methods(primary: str):
+    seen = {primary}
+    for name in settings().gemini_fallback_models.split(","):
+        name = name.strip()
+        method = name + ":generateContent"
+        if re.fullmatch(r"gemini-[a-zA-Z0-9._-]+", name) and method not in seen:
+            seen.add(method)
+            yield method
+
+
+def quota_error():
+    return HTTPException(429, "Gemini quota reached. Try later or use BM25.")
 
 
 class EmbeddingBudget:
@@ -85,9 +101,17 @@ async def call(client: httpx.AsyncClient, method: str, payload: dict):
         raise HTTPException(503, "Gemini is not configured. BM25 is available.")
     embedding = method.endswith(":batchEmbedContents")
     deadline = None if embedding else monotonic() + GENERATION_TIMEOUT
+    backups = fallback_methods(method)
+    active = method
     for attempt in range(MAX_ATTEMPTS):
         if embedding:
             await budget.reserve(len(payload["requests"]))
+        else:
+            now = monotonic()
+            while cooldowns.get(active, 0) > now:
+                active = next(backups, None)
+                if active is None:
+                    raise quota_error()
         remaining = (
             ATTEMPT_TIMEOUT if deadline is None else min(ATTEMPT_TIMEOUT, deadline - monotonic())
         )
@@ -98,13 +122,16 @@ async def call(client: httpx.AsyncClient, method: str, payload: dict):
         try:
             async with timeout(remaining):
                 response = await client.post(
-                    "https://generativelanguage.googleapis.com/v1beta/models/" + method,
+                    "https://generativelanguage.googleapis.com/v1beta/models/" + active,
                     headers={"x-goog-api-key": key},
                     json=payload,
                     timeout=remaining,
                 )
             response.raise_for_status()
-            return response.json()
+            result = response.json()
+            if active != method and isinstance(result, dict):
+                result["fallbackModel"] = active.removesuffix(":generateContent")
+            return result
         except (TimeoutError, httpx.TimeoutException, httpx.NetworkError) as exc:
             if last_attempt:
                 raise HTTPException(502, "Gemini did not respond. Try later or use BM25.") from exc
@@ -113,12 +140,18 @@ async def call(client: httpx.AsyncClient, method: str, payload: dict):
             hint = retry_delay(exc.response)
             if status == 429 and hint is None:
                 hint = WINDOW
+            if status == 429 and not embedding:
+                # Recheck daily/zero quota periodically rather than disabling a model forever.
+                wait = 3600 if hint == math.inf else max(1, hint or WINDOW)
+                now = monotonic()
+                cooldowns[active] = max(cooldowns.get(active, 0), now + wait)
+                if last_attempt:
+                    raise quota_error() from exc
+                continue
             delay = max(delay, hint or 0)
             if status not in TRANSIENT or last_attempt or delay > (90 if embedding else 15):
                 if status == 429:
-                    raise HTTPException(
-                        429, "Gemini quota reached. Try later or use BM25."
-                    ) from exc
+                    raise quota_error() from exc
                 raise HTTPException(
                     502, "Gemini unavailable. Check service settings or try later."
                 ) from exc

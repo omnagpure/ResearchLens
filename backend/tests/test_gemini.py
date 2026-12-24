@@ -25,10 +25,63 @@ def clock(monkeypatch):
     monkeypatch.setattr(gemini, "settings", lambda: cfg)
     monkeypatch.setattr(retrieval, "settings", lambda: cfg)
     monkeypatch.setattr(gemini, "budget", gemini.EmbeddingBudget())
+    monkeypatch.setattr(gemini, "cooldowns", {})
     monkeypatch.setattr(gemini, "monotonic", lambda: sum(waits))
     monkeypatch.setattr(gemini, "sleep", advance)
     monkeypatch.setattr(gemini, "DIMENSIONS", 2)
     return waits
+
+
+def test_quota_fallback_skips_cooling_models_then_restores_primary(clock):
+    calls = []
+    primary = "gemini-3.8-flash"
+    lite = "gemini-3.5-flash-lite"
+    backup = "gemini-3.6-flash"
+    gemini.settings().gemini_fallback_models = f"{primary}, {lite}, {lite}, {backup}"
+
+    def handle(request):
+        calls.append(request.url.path.split("/")[-1].removesuffix(":generateContent"))
+        assert json.loads(request.content) == {"contents": []}
+        if len(calls) == 1:
+            return httpx.Response(429, headers={"Retry-After": "30"})
+        if len(calls) == 2:
+            details = [{"violations": [{"quotaId": "RequestsPerDayPerModel"}]}]
+            return httpx.Response(429, json={"error": {"details": details}})
+        return httpx.Response(200, json={"ok": True})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            method = primary + ":generateContent"
+            for _ in range(2):
+                result = await gemini.call(client, method, {"contents": []})
+                assert result["fallbackModel"] == backup
+            assert clock == []
+            clock.append(30)
+            assert await gemini.call(client, method, {"contents": []}) == {"ok": True}
+        assert calls == [primary, lite, backup, backup, primary]
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("backups,expected", [("", 1), ("gemini-a,gemini-b", 3)])
+def test_quota_exhaustion_does_not_resend_while_cooling(clock, backups, expected):
+    calls = []
+    gemini.settings().gemini_fallback_models = backups
+
+    def handle(request):
+        calls.append(request.url.path)
+        return httpx.Response(429, text="private")
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            for _ in range(2):
+                with pytest.raises(HTTPException) as caught:
+                    await gemini.call(client, "gemini-primary:generateContent", {})
+                assert caught.value.status_code == 429
+                assert "private" not in caught.value.detail
+        assert len(calls) == expected and clock == []
+
+    asyncio.run(run())
 
 
 def test_timeout_then_success_emits_one_comparison(monkeypatch, clock):

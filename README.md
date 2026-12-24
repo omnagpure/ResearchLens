@@ -70,7 +70,9 @@ Set `GEMINI_API_KEY` in `backend/.env` and restart the API. BM25 plus **Ask Gemi
 
 Search, expand **Preview the evidence**, then choose **Ask Gemini Flash**. The API sends the question and up to five excerpts to Gemini. The browser receives checked quotations over SSE. Click a citation to open the original passage. Changing the selection clears the answer. Cancelling a request cannot recall data already sent.
 
-For answers and comparison reviews, the server makes up to three attempts on timeouts and transient failures within 105 seconds total. Each attempt can consume quota. If Gemini stays unavailable, you can still use BM25 and the local comparison.
+For answers and comparison reviews, the server tries `gemini-3.8-flash` first. On a Gemini HTTP 429, it switches to `gemini-3.5-flash-lite`, then `gemini-3.6-flash`, using the same API key and excerpts. The result identifies the backup model when one is used. Set `GEMINI_FALLBACK_MODELS` in `backend/.env` to a comma-separated list of compatible model IDs, or leave the value empty to disable switching. Restart FastAPI after changing settings.
+
+The server skips rate-limited models for Google's suggested wait, or 62 seconds if unspecified. It rechecks daily and zero quotas after an hour. Each API process remembers these cooldowns until expiry or restart. The next request prefers the primary model once its cooldown expires. Switching and transient retries share a maximum of three attempts within 105 seconds. Each attempt can consume quota. Check [your project's limits](https://aistudio.google.com/rate-limit) and [pricing](https://ai.google.dev/gemini-api/docs/pricing) before use. Shared limits may affect all models. Embeddings stay on `gemini-embedding-2`. BM25 and local comparison remain available without Gemini.
 
 From `backend`, run `uv run python -m app.demo` for the offline public-paper check. It uses fixed sentence selections. The optional `uv run python -m app.demo --live` sends the two public questions and their retrieved excerpts to Gemini and uses API quota. Expect the BERT corpus sizes on PDF page 5 and a refusal to rank the papers on MMLU.
 

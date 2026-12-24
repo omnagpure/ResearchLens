@@ -21,7 +21,9 @@ async def demo(live=False):
         prompt, lookup, omitted = prepare(data)
         print(code, len(compact(prompt).encode()), "prompt bytes,", omitted, "omitted")
         if live:
-            selection = await choose(prompt)
+            selection, fallback = await choose(prompt)
+            if fallback:
+                print("Used fallback model", fallback)
         elif code == "Q05":
             key = next(
                 k

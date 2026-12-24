@@ -3,49 +3,47 @@
 @import "@fontsource-variable/dm-sans";
 
 :root {
-  color-scheme: light;
-  --bg: #f8f6f1;
-  --surface: #fffefa;
-  --subtle: #eeebe4;
-  --line: #e1ded6;
-  --ink: #272524;
-  --muted: #68635e;
-  --primary: #2c2927;
-  --on-primary: #fffefa;
-  --hover: #46403c;
-  --accent: #923e23;
-  --stamp: #db5124;
-  --tint: #f3eee6;
-  --edge: #c6bfb4;
-  --focus: #b44c23;
-  --warn: #8f351d;
-  --warm: #faecdf;
-  --ochre: #8a4124;
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --surface: #121212;
+  --subtle: #242424;
+  --line: #303030;
+  --ink: #f5f5f5;
+  --muted: #ababab;
+  --primary: #ededed;
+  --on-primary: #0a0a0a;
+  --hover: #fff;
+  --accent: #fff;
+  --stamp: #a3a3a3;
+  --tint: #1c1c1c;
+  --edge: #565656;
+  --focus: #8abdff;
+  --glow: 0 0 0 1px #60a5ff70, 0 0 16px #3388ff38;
+  --glow-hover: 0 0 0 1px #80baffad, 0 0 21px #3388ff55;
+  --notice: #303030;
   --serif: Georgia, "Times New Roman", serif;
   font: 15px/1.5 "DM Sans Variable", "Segoe UI", system-ui, sans-serif;
   color: var(--ink);
   background: var(--bg);
   accent-color: var(--accent);
 }
-:root[data-theme=dark] {
-  color-scheme: dark;
-  --bg: #1b1b1d;
-  --surface: #212123;
-  --subtle: #2b2b2e;
-  --line: #39393d;
-  --ink: #f1ede6;
-  --muted: #b8b5af;
-  --primary: #ede8dd;
-  --on-primary: #242224;
-  --hover: #fffdf9;
-  --accent: #f5a580;
-  --stamp: #fa8252;
-  --tint: #302d2c;
-  --edge: #585653;
-  --focus: #ffad88;
-  --warn: #ffb994;
-  --ochre: #f9b286;
-  --warm: #402f27;
+:root[data-theme=light] {
+  color-scheme: light;
+  --bg: #f6f6f6;
+  --surface: #fff;
+  --subtle: #eaeaea;
+  --line: #dcdcdc;
+  --ink: #171717;
+  --muted: #606060;
+  --primary: #181818;
+  --on-primary: #fff;
+  --hover: #000;
+  --accent: #000;
+  --stamp: #666;
+  --tint: #f0f0f0;
+  --edge: #a3a3a3;
+  --focus: #2365bc;
+  --notice: #e2e2e2;
 }
 #root, main, .workspace, aside, .conversation, .search, .evidence, .reader, .panes {
   display: flex;
@@ -75,15 +73,18 @@ h2 { font-size: 17px; letter-spacing: -.025em }
 .link, summary { color: var(--accent); font-size: 13px; font-weight: 600 }
 .link:hover:enabled { text-decoration: underline; background: transparent }
 .primary, .secondary, .outline {
+  border-radius: 7px;
   padding: 10px 16px;
   font-size: 14px;
   min-height: 40px;
   font-weight: 600;
 }
 .primary { background: var(--primary); color: var(--on-primary) }
-.primary:enabled:hover { background: var(--hover) }
+.primary:enabled { box-shadow: var(--glow) }
+.primary:enabled:hover { background: var(--hover); box-shadow: var(--glow-hover) }
 .secondary, .outline { border: 1px solid var(--edge); color: var(--accent) }
-.warning, main > [role=alert] { color: var(--warn); background: var(--warm); padding: 9px; overflow-wrap: anywhere }
+.secondary:enabled:hover, .outline:enabled:hover { border-color: var(--focus); box-shadow: var(--glow) }
+.warning, main > [role=alert] { color: var(--accent); background: var(--notice); border-inline-start: 3px solid var(--stamp); padding: 9px; overflow-wrap: anywhere }
 main > [role=alert] { display: flex; gap: 10px; justify-content: center }
 /* Application bar */
 header {
@@ -104,7 +105,7 @@ header {
 .utilities .theme { padding-inline: 9px; margin-left: 13px; position: relative }
 .utilities .theme::before { content: ""; height: 18px; width: 1px; background: var(--line); position: absolute; left: -10px }
 dialog { border-radius: 4px; margin: auto; width: min(390px, 94vw); background: var(--surface); color: inherit; border: 1px solid var(--line); padding: 18px 22px }
-dialog::backdrop { background: #05070d88 }
+dialog::backdrop { background: #000a }
 dialog p { margin: 14px 0; font-size: 14px }
 kbd { padding: 2px 7px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); font-size: 12px }
 .dragging::after { content: "Drop PDFs to add them"; position: fixed; inset: 10px; pointer-events: none; display: grid; place-items: center; background: color-mix(in srgb, var(--tint) 95%, transparent); color: var(--accent); border: 2px dashed; z-index: 5; font-size: 22px; font-weight: 600 }
@@ -127,7 +128,6 @@ h1, .starter h2, .guide h2 {
 }
 .intro-content > p { margin: 22px 0 32px; max-width: 440px; font-size: 17px; line-height: 1.6; letter-spacing: -.01em }
 .folder { width: 100%; height: auto; pointer-events: none }
-[data-theme=dark] .folder { filter: brightness(.89) saturate(.88) }
 .drop { display: flex; align-items: center; gap: 17px; color: var(--muted); font-size: 14px }
 .drop button { padding: 14px 24px; font-size: 15px; gap: 11px; line-height: 1.4 }
 .limits { margin-top: 16px }
@@ -263,8 +263,8 @@ mark { color: inherit; background: transparent; font-weight: 700; text-decoratio
 .actions button, .mobile button { border-radius: 0; border-bottom: 2px solid transparent }
 .actions button[aria-pressed=true], .mobile button[aria-pressed=true] { color: var(--accent); border-bottom-color: currentColor }
 .modes button[aria-pressed=true] { color: var(--ink); background: var(--subtle) }
-.question { margin-top: 12px; border: 1px solid var(--edge); padding: 12px; border-radius: 3px; box-shadow: 0 3px 10px #36231007 }
-.question:focus-within { border-color: var(--ink) }
+.question { margin-top: 12px; border: 1px solid var(--edge); padding: 12px; border-radius: 9px; background: var(--tint) }
+.question:focus-within { border-color: var(--focus); box-shadow: 0 0 12px #3388ff26 }
 .question input { font-size: 16px; width: 100%; padding: 2px 5px 14px; outline: none }
 .question input::placeholder { color: var(--muted) }
 .question .bar { flex-wrap: wrap }
@@ -302,7 +302,7 @@ progress { display: block; width: 100%; height: 8px; margin: 8px 0 }
 .cite { display: inline-flex; gap: 2px; min-height: 26px; color: var(--accent); background: var(--tint); border: 0; padding: 2px 6px; font-size: 12px; white-space: nowrap }
 .cite:enabled:hover { background: var(--tint); text-decoration: underline }
 .interpretation { margin-top: 12px; border-left: 3px solid var(--accent); padding: 10px 14px; background: var(--tint) }
-.interpretation.different, .interpretation.design, .interpretation.conflict { border-color: #cf8a29; background: var(--warm) }
+.interpretation.different, .interpretation.design, .interpretation.conflict { border-color: var(--stamp); background: var(--notice) }
 .interpretation p, .assist p { margin-top: 4px; color: var(--ink) }
 .interpretation .bar { gap: 6px }
 .evidence-list { max-height: 320px; overflow-y: auto }
@@ -318,8 +318,8 @@ progress { display: block; width: 100%; height: 8px; margin: 8px 0 }
 }
 
 /* Evidence */
-.reader > .ocr-note, .comparison .ocr-note { display: block; color: var(--ochre); background: var(--warm); padding: 8px 14px; font-size: 13px }
-aside li > .ocr-note { color: var(--ochre) }
+.reader > .ocr-note, .comparison .ocr-note { display: block; color: var(--ink); background: var(--notice); padding: 8px 14px; font-size: 13px }
+aside li > .ocr-note { color: var(--ink) }
 .tools { padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px }
 .tools strong span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
 .tools .bar { margin-top: 9px; flex-wrap: wrap }
@@ -327,13 +327,13 @@ aside li > .ocr-note { color: var(--ochre) }
 .pager button, .pager select { min-height: 33px; min-width: 32px; padding: 4px; background: var(--bg); border: 1px solid var(--line) }
 .pager select { padding: 4px 7px }
 .pager button.marker { margin-right: 6px }
-.pager button.marker[aria-pressed=true] { color: var(--ochre); background: var(--warm); border-color: transparent }
+.pager button.marker[aria-pressed=true] { color: var(--on-primary); background: var(--primary); border-color: transparent }
 .paper[data-highlight=false] i { opacity: 0 }
 .preview { flex: 1; background: var(--subtle); overflow: auto; padding: 14px; overflow-anchor: none }
 .preview:focus-visible { outline-offset: -3px }
-.paper { position: relative; box-shadow: 0 2px 8px #080a0f30; background: #fff }
+.paper { position: relative; box-shadow: 0 2px 8px #0003; background: #fff }
 canvas { width: 100%; display: block }
-.paper i { position: absolute; background: #e880443b; border-bottom: 1px solid #ca59265c; mix-blend-mode: multiply; pointer-events: none }
+.paper i { position: absolute; background: #0002; border-bottom: 1px solid #0008; mix-blend-mode: multiply; pointer-events: none }
 .passages { flex: 0 0 32%; overflow-y: auto; padding: 12px 16px; position: relative; border-top: 1px solid var(--line) }
 .passages h2 { font-size: 14px; margin-bottom: 9px }
 .passages h2 span { color: var(--muted); background: var(--subtle); font-size: 12px; padding: 2px 6px; margin-left: 4px }

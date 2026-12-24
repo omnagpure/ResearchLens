@@ -115,13 +115,13 @@ def test_untrusted_or_irrelevant_sentences(text, query):
 
 def test_refusal_malformed_and_quota_are_distinct(monkeypatch):
     async def refuse(_):
-        return {"claims": [], "missing": [question]}
+        return {"claims": [], "missing": [question]}, None
 
     monkeypatch.setattr(answers, "choose", refuse)
     assert events(request())[-1] == ("done", {"missing": [question], "rejected": 0})
 
     async def malformed(_):
-        return {"claims": "fake"}
+        return {"claims": "fake"}, None
 
     monkeypatch.setattr(answers, "choose", malformed)
     assert events(request())[-1][0] == "error"

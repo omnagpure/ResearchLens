@@ -67,6 +67,7 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
     </details>
     <div role="status">
       {pending && <p>Checking the selected evidence…</p>}
+      {result?.fallbackModel && <p>Used {result.fallbackModel} because the primary model reached its quota.</p>}
       {error && <p className="warning">{error}</p>}
       {!!omitted && <p>{omitted} excerpts omitted to fit the prompt limit.</p>}
       {claims.map(({ index, quote }, i) => {

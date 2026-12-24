@@ -64,7 +64,8 @@ export async function readComparison(response: Response, scope: string[], source
     if (type === 'start' && omitted === undefined && Number.isInteger(item.omitted) &&
       item.omitted >= 0 && item.omitted < sources.length) omitted = item.omitted
     else if (type === 'done' && omitted !== undefined)
-      return { report: validateReport(item, scope, sources), omitted }
+      return { report: validateReport(item, scope, sources), omitted,
+        fallbackModel: typeof item.fallbackModel === 'string' ? item.fallbackModel : undefined }
     else throw Error('Unexpected comparison event.')
   }
   throw Error('Comparison interrupted. Please retry.')
