@@ -28,7 +28,6 @@ def request(body=data, consent=headers):
 
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch):
-    answers.recent.clear()
     monkeypatch.setattr(answers, "settings", lambda: Settings(gemini_api_key="fake"))
 
     async def unexpected(*args, **kwargs):
@@ -131,9 +130,15 @@ def test_refusal_malformed_and_quota_are_distinct(monkeypatch):
 
     monkeypatch.setattr(answers, "choose", busy)
     assert events(request())[-1] == ("error", {"message": "quota", "status": 429})
-    request()
-    request()
-    assert request().status_code == 429
+
+
+def test_repeated_answers_are_not_rate_limited(monkeypatch):
+    async def respond(_):
+        return {"claims": ["S1.1"], "missing": []}, None
+
+    monkeypatch.setattr(answers, "choose", respond)
+    for _ in range(7):
+        assert events(request())[1] == ("claim", {"quote": quote, "index": 0})
 
 
 def test_no_keys_or_incomplete_completion(monkeypatch):

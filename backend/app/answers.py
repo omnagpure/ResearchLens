@@ -2,12 +2,10 @@
 
 import json
 import re
-import time
-from collections import deque
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import Field
 
@@ -191,35 +189,13 @@ async def stream(data, prompt, lookup, omitted):
     yield event("done", result)
 
 
-# Per-process guard for local evaluation. Use shared limits before public deployment.
-recent: dict[str, deque] = {}
-
-
-def limit(client):
-    if settings().private_preview:
-        client = "preview"
-    now = time.monotonic()
-    for key in list(recent):
-        if recent[key][-1] <= now - 60:
-            del recent[key]
-    times = recent.setdefault(client, deque())
-    while times and times[0] <= now - 60:
-        times.popleft()
-    if len(times) >= 5:
-        raise HTTPException(
-            429, "Five requests per minute. Try again shortly.", headers={"Retry-After": "60"}
-        )
-    times.append(now)
-
-
 @router.post("/api/answer")
-async def answer(request: Request, data: AnswerRequest, x_researchlens_consent: str = Header("")):
+async def answer(data: AnswerRequest, x_researchlens_consent: str = Header("")):
     if x_researchlens_consent != "answer":
         raise HTTPException(403, "Answer consent required.")
     prompt, lookup, omitted = prepare(data)
     if not settings().gemini_api_key:
         raise HTTPException(503, "Gemini is not configured. Search results remain available.")
-    limit(request.client.host if request.client else "local")
     return StreamingResponse(
         stream(data, prompt, lookup, omitted),
         media_type="text/event-stream",

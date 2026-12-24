@@ -26,7 +26,7 @@ def vector(text, query=False):
 
 async def cache(client, texts, query):
     missing = [s for s in dict.fromkeys(texts) if not path_for(s, query).exists()]
-    size = min(64, gemini.settings().gemini_embedding_texts_per_minute)
+    size = gemini.EMBEDDING_BATCH_SIZE
     for i in range(0, len(missing), size):
         batch = missing[i : i + size]
         start = perf_counter()

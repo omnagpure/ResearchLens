@@ -143,7 +143,7 @@ async def semantic(db, client, rows, question, *, per_document=False):
     by_key = {row.key(): row for row in rows}
     # Reuse stored vectors on later questions. Only opaque IDs are stored as payload.
     keys = list(by_key)
-    batch_size = min(64, settings().gemini_embedding_texts_per_minute)
+    batch_size = gemini.EMBEDDING_BATCH_SIZE
     for i in range(0, len(keys), batch_size):
         chunk = keys[i : i + batch_size]
         existing = await db.retrieve(COLLECTION, ids=chunk, with_payload=False, with_vectors=False)

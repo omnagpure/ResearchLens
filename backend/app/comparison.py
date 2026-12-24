@@ -535,7 +535,7 @@ async def compare_stream(data, prompt, allowed):
 
 
 @router.post("/api/compare")
-async def compare(request: Request, data: Compare, x_researchlens_consent: str = Header("")):
+async def compare(data: Compare, x_researchlens_consent: str = Header("")):
     validate_scope(data)
     if x_researchlens_consent != "compare":
         raise HTTPException(403, "Comparison consent required.")
@@ -544,7 +544,6 @@ async def compare(request: Request, data: Compare, x_researchlens_consent: str =
             503, "Gemini is not configured. The extracted evidence remains available."
         )
     prompt, allowed = make_prompt(data)
-    answers.limit(request.client.host if request.client else "local")
     return StreamingResponse(
         compare_stream(data, prompt, allowed),
         media_type="text/event-stream",

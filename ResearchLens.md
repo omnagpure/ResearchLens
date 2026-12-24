@@ -2,7 +2,7 @@
 
 **Goal** — Help readers ask questions about their own PDFs, compare findings across documents and verify each claim against the original page.
 
-**Status** — [Phase 7 evaluation completed](docs/phase-7.md). Public deployment awaits review. The hosting budget is ₹0. See the [stack and data handling plan](docs/phase-1.md).
+**Status** — [Phase 7 evaluation completed](docs/phase-7.md). [Public demo](https://research-lens-flame.vercel.app/). The hosting budget is ₹0. See the [stack and data handling plan](docs/phase-1.md).
 
 ## How it works
 
@@ -95,7 +95,7 @@ The answer should list each paper’s dataset, evaluation split, metric and resu
 ### Phase 8 — Free deployment and documentation
 
 - Recheck free-tier conditions before deployment. Require explicit approval for any paid service or upgrade.
-- Use Vercel for the frontend and Render Free for FastAPI. Keep credentials server-side. Restrict request sizes and rates. Preserve local search and PDF viewing when AI quota is exhausted.
+- Use Vercel for the frontend and Render Free for FastAPI. Keep credentials server-side. Restrict request sizes. Give all visitors the same features without an access code or application rate limits. Preserve local search and PDF viewing when AI quota is exhausted.
 - Verify the public URL in a fresh session with shareable PDFs.
 - Publish setup instructions, an architecture diagram, screenshots, measured results, limitations and interview notes.
 

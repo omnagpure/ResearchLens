@@ -95,3 +95,9 @@ The [evaluation](phase-7.md) covers 34 public-paper questions with 12 held out. 
 All 20 displayed quotes matched their cited PDF pages and 19 directly supported requested facts. Gemini Flash-Lite answered after the primary model reached its limit. The app correctly refused all seven unsupported questions but returned supported material for only 17/27 answerable questions. Supported first quotes took 3.44 seconds at the median and 6.75 seconds at p95. The five-second target was missed. Cold workspace load, ranking and highlighting met their p95 targets.
 
 PDF.js now loads on demand. The initial script fell from 794 to 309 kB. Updated the browser checks for the carbon-black default and remembered theme, and kept browser worker configuration out of Node. All 69 Pytest, 11 Vitest and 13 Playwright regression tests passed, as did Ruff checks, TypeScript, Vite and both offline demos. Pytest still reports the Starlette test client deprecation and the local Qdrant payload-index warning. No deployment was performed.
+
+## Public access
+
+The Vercel interface opens directly to the workspace. The Render API accepts requests without an access code. All visitors can use the same features and share provider quotas. Removed request counters and embedding pacing. Kept upload and request size checks, consent for cloud processing, Gemini retries and model fallback.
+
+Local checks passed with 72 Pytest tests, 11 Vitest tests, 13 workspace browser tests and one cross-origin browser test. The cross-origin test uploaded a PDF, searched it, received a simulated Gemini answer and restored the workspace after reload without an authorization header. Ruff, TypeScript and Vite passed.

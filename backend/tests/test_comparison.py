@@ -181,7 +181,6 @@ def test_review_consent_boundaries_and_stream(monkeypatch):
     monkeypatch.setattr(comparison, "settings", lambda: Settings(gemini_api_key=""))
     assert client.post("/api/compare", json=body, headers=headers).status_code == 503
     monkeypatch.setattr(comparison, "settings", lambda: Settings(gemini_api_key="dummy"))
-    monkeypatch.setattr(answers, "recent", {})
 
     async def fake(prompt):
         assert a not in str(prompt) and b not in str(prompt)

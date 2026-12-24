@@ -2,7 +2,6 @@ import { Icon, Logo } from './Icons'
 import { Guide, Welcome } from './Welcome'
 import { Search } from './Search'
 import { Button } from '@/components/ui/button'
-import { privatePreview, unlock } from './api'
 import { createRoot } from 'react-dom/client'
 import { cleanupCloud, dropDocuments, savedFiles, type Saved } from './library'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -285,36 +284,4 @@ function App() {
   </>
 }
 
-function Preview() {
-  const [open, setOpen] = useState(false)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
-  if (open) return <App />
-  return <main className="access">
-    <form onSubmit={async event => {
-      event.preventDefault()
-      if (pending) return
-      const code = event.currentTarget.querySelector('input')!.value.trim()
-      setPending(true)
-      setError('')
-      try {
-        await unlock(code)
-        setOpen(true)
-      } catch (e) {
-        setError(e instanceof Error && !(e instanceof TypeError) ? e.message :
-          'Cannot reach the preview server. Please try again.')
-      } finally { setPending(false) }
-    }}>
-      <div className="brand"><Logo/>ResearchLens</div>
-      <h1>Private preview</h1>
-      <label htmlFor="access">Access code</label>
-      <input id="access" type="password" autoComplete="off" required maxLength={128} disabled={pending}/>
-      <Button disabled={pending}>{pending ? 'Connecting…' : 'Open workspace'}<Icon name="forward"/></Button>
-      {error && <p role="alert" className="warning">{error}</p>}
-      <p role="status">{pending ? 'The server may take a minute to wake up.' :
-        'Your code stays in this tab until you reload. Use public PDFs only.'}</p>
-    </form>
-  </main>
-}
-
-createRoot(document.getElementById('root')!).render(privatePreview ? <Preview /> : <App />)
+createRoot(document.getElementById('root')!).render(<App />)

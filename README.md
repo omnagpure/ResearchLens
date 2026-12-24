@@ -2,6 +2,8 @@
 
 ResearchLens helps readers search and compare PDFs, from manuals and agreements to reports and research papers. Each citation opens the original page. See the [Phase 7 performance report](docs/phase-7.md) and [benchmark instructions](evaluation/README.md). The previous implementation is preserved at `phase4-before-python`.
 
+[Open ResearchLens](https://research-lens-flame.vercel.app/) and choose a public PDF to try it. No sign-in is required.
+
 ## Run locally
 
 Use Python 3.13 with uv and Node.js 22.18 or later. Run these commands from the repository root in two terminals.
@@ -60,7 +62,7 @@ BM25 works with no keys. To enable remote semantic and hybrid search, copy `back
 
 Search with Gemini sends selected, uncached passages and the question to the [Gemini embedding API](https://ai.google.dev/gemini-api/docs/embeddings). Qdrant stores vectors and opaque IDs in `researchlens_gemini2_768_v1`. Removing a document queues vector deletion, with retry on reload. Clearing site data directly cannot delete remote vectors.
 
-Large libraries can take several minutes to index. FastAPI sends up to 64 texts per batch and budgets 80 texts across a rolling 62-second window by default. Questions and retry attempts count too. Set `GEMINI_EMBEDDING_TEXTS_PER_MINUTE` in `backend/.env` to lower this budget for your project, then restart the API. The budget applies to one server process. Other clients using the same quota can still trigger rate limits. Cancel and retry with the same library to reuse completed batches.
+FastAPI sends up to 64 texts per batch. It starts the next batch as soon as the previous one is saved. Larger libraries may reach Gemini quota sooner. Cancel and retry with the same library to reuse completed batches.
 
 After downloading the evaluation papers run `uv run python -m app.evaluate` from `backend` to check BM25 against the labelled pages.
 
@@ -92,13 +94,12 @@ BERT-Large reports 83.1 on PDF page 7 and RoBERTa reports 89.8 on page 9. RoBERT
 
 After downloading the papers, run `uv run python -X utf8 -m app.compare_demo` in `backend` to check [Q08](evaluation/questions.json) offline. Adding `--live` sends the public question and excerpts to Gemini and uses API quota.
 
-## Limited-access preview
+## Public deployment
 
-1. Create a free Render web service from `main` with root directory `backend`, Dockerfile `./Dockerfile` and health check path `/healthz`. Set `RESEARCHLENS_ACCESS_CODE` to a unique, randomly generated 32-character alphanumeric value. Save it privately. Leave the provider keys empty for the initial deploy.
-2. Check that `/healthz` returns `{"status":"ok"}` and that an ordinary browser visit to `/api/health` returns HTTP 401. A 503 on the latter means the code needs configuration. Render sets `RENDER=true`, which requires an access code even when the variable is missing.
-3. Import the repository into Vercel with root directory `frontend`, the Vite preset and `VITE_API_URL` set to the Render HTTPS origin without a trailing slash or `/api`. Never put secrets in Vite variables. Set `FRONTEND_ORIGIN` on Render to the exact production Vercel origin, including `https://`. Redeploy the API and try uploading and searching a public PDF.
-4. After confirming access, configure `GEMINI_API_KEY` on Render for generation. Add `QDRANT_URL` and `QDRANT_API_KEY` on Render to enable cloud search. Confirm free quotas before use.
+1. Create a free Render web service from `main` with root directory `backend`, Dockerfile `./Dockerfile` and health check path `/healthz`. Both `/healthz` and `/api/health` should return HTTP 200 without credentials.
+2. Import the repository into Vercel with root directory `frontend`, the Vite preset and `VITE_API_URL` set to the Render HTTPS origin without a trailing slash or `/api`. Set `FRONTEND_ORIGIN` on Render to the exact production Vercel origin, including `https://`.
+3. Configure `GEMINI_API_KEY` on Render for generation. Add `QDRANT_URL` and `QDRANT_API_KEY` on Render to enable cloud search. Keep credentials out of Vite variables. Redeploy and try uploading and searching a public PDF in a fresh browser session.
 
-Only the health probe is public on the hosted API. The preview uses one shared code held in tab memory. Reloading locks the interface. PDFs and extracted text remain in IndexedDB until cleared, so avoid shared devices. Rotate the code on Render to revoke access. Use only public material. This preview assumes trusted readers and one server process. The process permits 60 authenticated requests per minute, including at most five answer or review requests. Counters reset when the process restarts.
+Everyone has the same features. The API is public and applies no request rate limits. Visitors share the project's provider quotas. If Gemini quota runs out, keyword search, PDF reading and local comparisons remain available. Use public PDFs only and clear your library on shared devices.
 
-To exercise cross-origin preview access locally, run `npx playwright test --config preview/playwright.config.ts` in `frontend`. This uses isolated ports, a test-only code and simulated model responses.
+To check cross-origin access locally, run `npx playwright test --config preview/playwright.config.ts` in `frontend`. This uses isolated ports and simulated model responses.

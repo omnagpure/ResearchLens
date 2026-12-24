@@ -3,7 +3,6 @@
 import math
 import re
 from asyncio import sleep, timeout
-from collections import deque
 from email.utils import parsedate_to_datetime
 from time import monotonic, time
 
@@ -17,7 +16,8 @@ DIMENSIONS = 768
 ATTEMPT_TIMEOUT = 45
 GENERATION_TIMEOUT = 105
 MAX_ATTEMPTS = 3
-WINDOW = 62  # One minute plus headroom for network timing.
+EMBEDDING_BATCH_SIZE = 64
+DEFAULT_RETRY_DELAY = 62
 TRANSIENT = {408, 429, 500, 502, 503, 504}
 # Shared by answers and comparisons in this API process. Never applies to embeddings.
 cooldowns: dict[str, float] = {}
@@ -35,32 +35,6 @@ def fallback_methods(primary: str):
 
 def quota_error():
     return HTTPException(429, "Gemini quota reached. Try later or use BM25.")
-
-
-class EmbeddingBudget:
-    """One rolling text budget across searches on this single-process API."""
-
-    def __init__(self):
-        self.sent = deque()
-
-    async def reserve(self, count):
-        limit = settings().gemini_embedding_texts_per_minute
-        if not 1 <= count <= limit:
-            raise ValueError("Embedding batch exceeds the configured budget.")
-        while True:
-            now = monotonic()
-            while self.sent and self.sent[0] + WINDOW <= now:
-                self.sent.popleft()
-            overflow = len(self.sent) + count - limit
-            if overflow <= 0:
-                # No await between the capacity check and reservation. Include
-                # retries because a timed-out request may have reached Gemini.
-                self.sent.extend([now] * count)
-                return
-            await sleep(self.sent[overflow - 1] + WINDOW - now)
-
-
-budget = EmbeddingBudget()
 
 
 def retry_delay(response: httpx.Response) -> float | None:
@@ -104,9 +78,7 @@ async def call(client: httpx.AsyncClient, method: str, payload: dict):
     backups = fallback_methods(method)
     active = method
     for attempt in range(MAX_ATTEMPTS):
-        if embedding:
-            await budget.reserve(len(payload["requests"]))
-        else:
+        if not embedding:
             now = monotonic()
             while cooldowns.get(active, 0) > now:
                 active = next(backups, None)
@@ -139,10 +111,10 @@ async def call(client: httpx.AsyncClient, method: str, payload: dict):
             status = exc.response.status_code
             hint = retry_delay(exc.response)
             if status == 429 and hint is None:
-                hint = WINDOW
+                hint = DEFAULT_RETRY_DELAY
             if status == 429 and not embedding:
                 # Recheck daily/zero quota periodically rather than disabling a model forever.
-                wait = 3600 if hint == math.inf else max(1, hint or WINDOW)
+                wait = 3600 if hint == math.inf else max(1, hint or DEFAULT_RETRY_DELAY)
                 now = monotonic()
                 cooldowns[active] = max(cooldowns.get(active, 0), now + wait)
                 if last_attempt:

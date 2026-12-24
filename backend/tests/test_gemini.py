@@ -21,10 +21,9 @@ def clock(monkeypatch):
         assert seconds > 0
         waits.append(seconds)
 
-    cfg = Settings(gemini_api_key="test", gemini_embedding_texts_per_minute=80)
+    cfg = Settings(gemini_api_key="test")
     monkeypatch.setattr(gemini, "settings", lambda: cfg)
     monkeypatch.setattr(retrieval, "settings", lambda: cfg)
-    monkeypatch.setattr(gemini, "budget", gemini.EmbeddingBudget())
     monkeypatch.setattr(gemini, "cooldowns", {})
     monkeypatch.setattr(gemini, "monotonic", lambda: sum(waits))
     monkeypatch.setattr(gemini, "sleep", advance)
@@ -191,8 +190,7 @@ def test_embedding_respects_retry_hints_and_counts_attempts(clock):
     async def run():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
             assert len(await gemini.embed(client, ["example"] * 32)) == 32
-        # Two batches fit. The third must wait until the first expires.
-        assert attempts == [0, 4.5, gemini.WINDOW]
+        assert attempts == [0, 4.5, 6.5]
 
     asyncio.run(run())
 
@@ -212,12 +210,12 @@ def test_daily_limit_stops_and_unknown_quota_is_bounded(clock, daily):
                 await gemini.embed(client, ["example"])
         assert caught.value.status_code == 429
         assert len(calls) == (1 if daily else 3)
-        assert clock == ([] if daily else [gemini.WINDOW] * 2)
+        assert clock == ([] if daily else [gemini.DEFAULT_RETRY_DELAY] * 2)
 
     asyncio.run(run())
 
 
-def test_200_passages_are_paced_and_questions_share_the_budget(clock):
+def test_200_passages_and_queries_run_without_artificial_delays(clock):
     sent = []
 
     def handle(request):
@@ -236,18 +234,20 @@ def test_200_passages_are_paced_and_questions_share_the_budget(clock):
             await retrieval.semantic(db, client, rows, "first")
             await retrieval.semantic(db, client, rows, "second")
         await db.close()
-        assert sent == [(0, 64), (62, 64), (124, 64), (124, 8), (124, 1), (124, 1)]
+        assert sent == [(0, 64), (0, 64), (0, 64), (0, 8), (0, 1), (0, 1)]
 
     asyncio.run(run())
 
 
-def test_cancel_during_pacing_then_resume_only_missing_vectors(clock, monkeypatch):
-    gemini.settings().gemini_embedding_texts_per_minute = 2
+def test_cancel_during_provider_backoff_then_resume_only_missing_vectors(clock, monkeypatch):
+    monkeypatch.setattr(gemini, "EMBEDDING_BATCH_SIZE", 2)
     sent = []
 
     def handle(request):
         items = json.loads(request.content)["requests"]
         sent.append([item["content"]["parts"][0]["text"] for item in items])
+        if len(sent) == 2:
+            return httpx.Response(429, headers={"Retry-After": "3"})
         return vectors(len(items))
 
     async def run():
@@ -276,12 +276,13 @@ def test_cancel_during_pacing_then_resume_only_missing_vectors(clock, monkeypatc
                         await retrieval.while_connected(
                             request, retrieval.semantic(db, client, rows, "query")
                         )
-                assert caught.value.status_code == 499 and len(sent) == 1
+                assert caught.value.status_code == 499 and len(sent) == 2
             assert (await db.count(retrieval.COLLECTION)).count == 2
             await retrieval.semantic(db, client, rows, "query")
             assert (await db.count(retrieval.COLLECTION)).count == 3
         await db.close()
-        assert [len(batch) for batch in sent] == [2, 1, 1]
-        assert sent[1][0].endswith("text: 3") and clock == [gemini.WINDOW]
+        assert [len(batch) for batch in sent] == [2, 1, 1, 1]
+        assert sent[1] == sent[2] and sent[2][0].endswith("text: 3")
+        assert clock == []
 
     asyncio.run(run())
