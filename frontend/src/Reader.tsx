@@ -7,7 +7,28 @@ import type { Passage } from './passages.ts'
 // A second click on the same citation should reveal it again after manual scrolling.
 type Target = { passage: Passage }
 
-function Original({ doc, passage, zoom, target }: { doc: DocumentData; passage: Passage; zoom: number; target?: Target }) {
+export function Thumbnail({ doc }: { doc: DocumentData }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    let task: RenderTask | undefined
+    const element = canvas.current!
+    let disposed = false
+    doc.pdf.getPage(1).then(page => {
+      if (disposed) return
+      const viewport = page.getViewport({ scale: 92 / page.getViewport({ scale: 1 }).width })
+      element.width = Math.ceil(viewport.width)
+      element.height = Math.min(150, Math.ceil(viewport.height))
+      task = page.render({ canvas: element, viewport })
+      return task.promise
+    }).catch(() => { element.hidden = true })
+    return () => { disposed = true; task?.cancel() }
+  }, [doc])
+  return <canvas ref={canvas} className="thumbnail" aria-hidden="true"/>
+}
+
+function Original({ doc, passage, zoom, target, highlight, expanded }: {
+  doc: DocumentData; passage: Passage; zoom: number; target?: Target; highlight: boolean; expanded: boolean
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [status, setStatus] = useState('Rendering page…')
   useEffect(() => {
@@ -41,11 +62,11 @@ function Original({ doc, passage, zoom, target }: { doc: DocumentData; passage: 
     const box = pane.getBoundingClientRect()
     const region = mark.getBoundingClientRect()
     pane.scrollBy(region.left - box.left - 20, region.top - box.top - box.height * .28)
-  }, [status, passage, zoom, target])
+  }, [status, passage, zoom, target, expanded])
 
   return <div className="preview" ref={viewport} tabIndex={0} role="region" aria-label="Page preview">
     {status && <p role="status">{status}</p>}
-    <div className="paper" hidden={!!status} style={{ width: zoom + '%' }}>
+    <div className="paper" data-highlight={highlight} hidden={!!status} style={{ width: zoom + '%' }}>
       <canvas ref={canvas} aria-label={'Original PDF page ' + passage.page}/>
       {passage.regions.map((r, i) => <i key={i} aria-hidden="true" style={{
         left: r.x * 100 + '%', top: r.y * 100 + '%', width: r.width * 100 + '%', height: r.height * 100 + '%'
@@ -54,7 +75,11 @@ function Original({ doc, passage, zoom, target }: { doc: DocumentData; passage: 
   </div>
 }
 
-export function Reader({ doc, target, onNavigate }: { doc: DocumentData; target?: Target; onNavigate: () => void }) {
+export function Reader({ doc, target, expanded, onNavigate }: {
+  doc: DocumentData; target?: Target; expanded: boolean; onNavigate: () => void
+}) {
+  const [highlight, setHighlight] = useState(true)
+  useEffect(() => { if (target) setHighlight(true) }, [target])
   const [zoom, setZoom] = useState(100)
   const [index, setIndex] = useState(0)
   const [selected, setSelected] = useState(0)
@@ -66,9 +91,9 @@ export function Reader({ doc, target, onNavigate }: { doc: DocumentData; target?
   useEffect(() => {
     if (chosen.current) {
       const parent = chosen.current.parentElement!
-      parent.scrollTop = chosen.current.offsetTop - 12
+      parent.scrollTop = passage === page.passages[0] ? 0 : chosen.current.offsetTop - 12
     }
-  }, [target, current, selected])
+  }, [target, passage, page, expanded])
   return <section className="reader">
     <div className="tools">
       <strong title={doc.filename}><Icon name="papers" size={16}/><span>{doc.filename}</span></strong>
@@ -81,6 +106,8 @@ export function Reader({ doc, target, onNavigate }: { doc: DocumentData; target?
           <button disabled={current === doc.readable.length - 1} onClick={() => go(current + 1)} aria-label="Next readable page"><Icon name="right"/></button>
         </div>
         <div className="pager">
+          <button className="marker" aria-label="Highlight passage" title="Highlight passage"
+            aria-pressed={highlight} onClick={() => setHighlight(!highlight)}><Icon name="highlight" size={17}/></button>
           <button aria-label="Zoom out" disabled={zoom === 100} onClick={() => setZoom(zoom - 25)}><Icon name="less" size={16}/></button>
           <button aria-label="Fit width" title="Fit width" onClick={() => setZoom(100)}>{zoom}%</button>
           <button aria-label="Zoom in" disabled={zoom === 250} onClick={() => setZoom(zoom + 25)}><Icon name="add" size={16}/></button>
@@ -88,12 +115,13 @@ export function Reader({ doc, target, onNavigate }: { doc: DocumentData; target?
       </div>
     </div>
     <div className="panes">
-      <Original key={'preview-' + page.page} doc={doc} passage={passage} zoom={zoom} target={target} />
+      <Original key={'preview-' + page.page} doc={doc} passage={passage}
+        zoom={zoom} target={target} highlight={highlight} expanded={expanded} />
       <div className="passages" key={page.page}>
-        <h2>Passages · {page.passages.length}</h2>
+        <h2>Passages on this page <span>{page.passages.length}</span></h2>
         {page.passages.map((p, i) =>
           <button key={p.startOffset} ref={passage === p ? chosen : undefined} aria-pressed={passage === p} onClick={() => go(current, i)}>
-            <small>{i + 1} / {page.passages.length} · Page {p.page}</small>
+            <small>Passage {i + 1} · Page {p.page}</small>
             <span>{p.text}</span>
           </button>)}
         {!passage.regions.length && <p className="warning">No highlight coordinates for this passage.</p>}

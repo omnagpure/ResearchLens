@@ -1,4 +1,5 @@
-import { Icon, Logo, PaperArt } from './Icons'
+import { Icon, Logo } from './Icons'
+import { Welcome } from './Welcome'
 import { Search } from './Search'
 import { Button } from '@/components/ui/button'
 import { createRoot } from 'react-dom/client'
@@ -7,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { ingest, type Entry } from './ingest.ts'
-import { Reader } from './Reader.tsx'
+import { Reader, Thumbnail } from './Reader.tsx'
 import type { Passage } from './passages.ts'
 import './style.css'
 
@@ -19,7 +20,7 @@ function Status({ item }: { item: Entry }) {
     const { pages, readable, warnings } = item.result
     const count = readable.reduce((sum, p) => sum + p.passages.length, 0)
     return <>
-      <span>{readable.length} of {pages} {pages === 1 ? 'page' : 'pages'} · {count} {count === 1 ? 'passage' : 'passages'}</span>
+      <span>{readable.length < pages && readable.length + ' of '}{pages} {pages === 1 ? 'page' : 'pages'} · {count} {count === 1 ? 'passage' : 'passages'}</span>
       {!!warnings.length && <details className="warning">
         <summary>{warnings.length} warnings</summary>
         {warnings.map(w => <p key={w}>{w}</p>)}
@@ -44,6 +45,7 @@ function App() {
   const [view, setView] = useState<'library' | 'chat' | 'reader'>('chat')
   const [library, setLibrary] = useState(true)
   const [evidence, setEvidence] = useState(true)
+  const [reading, setReading] = useState(false)
   const reader = useRef<HTMLDivElement>(null)
   const help = useRef<HTMLDialogElement>(null)
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
@@ -64,6 +66,7 @@ function App() {
     requestAnimationFrame(() => reader.current?.focus({ preventScroll: true }))
   }
   function focusSearch() {
+    setReading(false)
     setView('chat')
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.composer input')?.focus())
   }
@@ -83,6 +86,7 @@ function App() {
   async function add(files: File[], stored: Saved[] = []) {
     if (!files.length || batch.current) return
     if (!stored.length) {
+      setReading(false)
       setView('library')
       setLibrary(true)
     }
@@ -127,7 +131,10 @@ function App() {
     setExcluded(old => new Set(id ? [...old].filter(key => key !== id) : []))
     if (!id || target?.passage.documentId === id) setTarget(undefined)
     if (!id || active === id) setActive('')
-    if (!id || items.length === 1) setView('chat')
+    if (!id || items.length === 1) {
+      setReading(false)
+      setView('chat')
+    }
   }
 
   useEffect(() => {
@@ -136,22 +143,23 @@ function App() {
           (e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) return
       if (e.key === '?') help.current?.showModal()
       else if (e.key === '/' && selected) focusSearch()
-      else if (e.key === 'Escape' && view === 'reader') focusSearch()
+      else if (e.key === 'Escape' && (reading || view === 'reader')) focusSearch()
       else return
       e.preventDefault()
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [selected, view])
+  }, [selected, view, reading])
 
   const browse = <Button disabled={busy} onClick={() => input.current?.click()}>
     <Icon name={items.length ? 'add' : 'upload'}/> {items.length ? 'Add PDFs' : 'Choose PDFs'}
   </Button>
   const themeLabel = 'Use ' + (dark ? 'light' : 'dark') + ' theme'
+  const expandLabel = reading ? 'Restore workspace' : 'Expand reader'
   const privacy = 'PDFs go to the server for text extraction. This browser saves the files and text.'
   return <>
     <header className="bar">
-      <div className="brand"><Logo/>ResearchLens</div>
+      <div className="brand"><Logo/><span>Research<span>Lens</span></span></div>
       <div className="row">
         <button className="shortcuts" onClick={() => help.current?.showModal()} aria-label="Keyboard shortcuts">
           <Icon name="keyboard" size={20}/><span>Shortcuts</span>
@@ -180,31 +188,13 @@ function App() {
       {cleanupFailed && <p role="alert">Cloud deletion pending. <button className="link" onClick={cleanup}>Retry deletion</button></p>}
       {notice && <p role="alert">{notice}</p>}
       {restoring ? <p className="placeholder" role="status">Restoring your library…</p> :
-        !items.length ? <div className="welcome">
-          <div>
-            <h1>Explore your papers</h1>
-            <p>Ask questions, compare findings and follow citations back to the page.</p>
-            <section className="drop">
-              <PaperArt/>
-              <h2>Drop your PDFs here</h2>
-              <p>Up to 5 text-based PDFs · 10 MiB and 100 pages each</p>
-              {browse}
-              <small>30 MiB and 250 pages total</small>
-            </section>
-            <div className="features">
-              <div><Icon name="search"/><strong>Find passages</strong><p>Search across selected papers.</p></div>
-              <div><Icon name="compare"/><strong>Compare papers</strong><p>See results side by side.</p></div>
-              <div><Icon name="book"/><strong>Check citations</strong><p>Open highlighted evidence.</p></div>
-            </div>
-            <small className="privacy"><Icon name="laptop" size={16}/>{privacy}</small>
-          </div>
-        </div> : <>
+        !items.length ? <Welcome browse={browse} privacy={privacy}/> : <>
           <nav className="mobile" aria-label="Workspace">
             <button aria-pressed={view === 'library' || !selected} onClick={() => setView('library')}><Icon name="library"/>Library ({ready.length})</button>
             <button aria-pressed={view === 'chat' && !!selected} disabled={!selected} onClick={() => setView('chat')}><Icon name="chat"/>Chat</button>
             <button aria-pressed={view === 'reader' && !!selected} disabled={!selected} onClick={showReader}><Icon name="book"/>Evidence</button>
           </nav>
-          <div className="workspace" data-view={selected ? view : 'library'}>
+          <div className="workspace" data-reading={reading} data-view={selected ? view : 'library'}>
             <aside className={library || !selected ? '' : 'collapsed'} aria-label="Document library">
               <div className="bar heading">
                 <h2><Icon name="library"/>Library</h2>
@@ -226,13 +216,15 @@ function App() {
                           else next.add(item.documentId)
                           return next
                         })}/>}
-                      <button className="filename" disabled={!item.result} aria-pressed={selected?.documentId === item.documentId}
+                      <button className="filename" title={item.filename} disabled={!item.result} aria-pressed={selected?.documentId === item.documentId}
                         onClick={() => {
                           if (active !== item.documentId) setTarget(undefined)
                           setActive(item.documentId)
                           showReader()
                         }}>
-                        {item.result && (ready.indexOf(item.result) + 1) + '. '}{item.filename}</button>
+                        {item.result && <Thumbnail doc={item.result}/>}
+                        <span><small>{item.result && 'PDF ' + (ready.indexOf(item.result) + 1)}</small>{item.filename}</span>
+                      </button>
                       <button className="icon" disabled={busy} aria-label={'Remove ' + item.filename}
                         onClick={() => remove(item.documentId)}><Icon name="close" size={16}/></button>
                     </div>
@@ -243,6 +235,7 @@ function App() {
               </div>
               <footer>
                 <div className="bar">{(bytes / 1048576).toFixed(1)} / 30 MiB <span>{pages} / 250 pages</span></div>
+                <meter aria-label="Library storage" value={bytes} max={30 * 1048576}/>
                 <p>{privacy}</p>
               </footer>
             </aside>
@@ -264,9 +257,13 @@ function App() {
               <div ref={reader} className={'evidence' + (evidence ? '' : ' collapsed')} tabIndex={-1} role="region" aria-label="Evidence">
                 <div className="bar heading">
                   <h2><Icon name="book"/>Evidence</h2>
-                  <button className="desktop icon" title="Hide evidence" aria-label="Hide evidence" onClick={() => { setEvidence(false); focusSearch() }}><Icon name="close"/></button>
+                  <div className="row">
+                    <button className="desktop icon" title={expandLabel} aria-label={expandLabel} aria-pressed={reading}
+                      onClick={() => setReading(!reading)}><Icon name={reading ? 'shrink' : 'expand'}/></button>
+                    <button className="desktop icon" title="Hide evidence" aria-label="Hide evidence" onClick={() => { setEvidence(false); focusSearch() }}><Icon name="close"/></button>
+                  </div>
                 </div>
-                <Reader key={selected.documentId} doc={selected} target={target} onNavigate={() => setTarget(undefined)} />
+                <Reader key={selected.documentId} doc={selected} expanded={reading} target={target} onNavigate={() => setTarget(undefined)} />
               </div>
             </> : <section className="placeholder desktop">{busy ? 'Reading your files…' : 'Add a readable PDF to inspect its passages.'}</section>}
           </div>

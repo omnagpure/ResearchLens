@@ -36,7 +36,11 @@ For end-to-end tests install Chromium with `npx playwright install chromium` in 
 
 ## Workspace
 
+From the upload screen, choose **Find passages**, **Compare papers** or **Check citations** for a short guide. Drop your PDFs into the window or choose them from your device.
+
 On desktop, collapse **Library** or hide **Evidence** for more room. On smaller screens, switch between **Library**, **Chat** and **Evidence**. Check a file to include it in searches. Click its name to read it without changing the selection. Open a citation to jump to the highlighted passage. Use the percentage button to return to page width.
+
+On desktop, **Expand reader** puts the original PDF beside its extracted passages. Press `Esc` to return to the conversation. Toggle **Highlight passage** to view the original without colored overlays. Opening a citation turns highlighting back on.
 
 The conversation keeps up to ten searches or comparisons in memory. Expand an earlier question to see its evidence. Each question runs independently. Changing the paper selection, reloading or choosing **New chat** clears the conversation. The browser retains saved PDFs and the chosen theme.
 

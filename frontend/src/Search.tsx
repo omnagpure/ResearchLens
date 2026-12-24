@@ -1,4 +1,4 @@
-import { Icon } from './Icons'
+import { Icon, Logo } from './Icons'
 import { AnswerPanel } from './AnswerPanel'
 import { ComparisonPanel } from './ComparisonPanel'
 import { evidence, resolveSources, validateReport, type Comparison } from './comparison'
@@ -20,6 +20,23 @@ type Turn = {
   mode: keyof typeof modes
   hits?: Hit[]
   comparison?: Comparison
+}
+
+const prompts = [
+  ['method', 'What methods did the authors use?'],
+  ['result', 'What were the main results?'],
+  ['flag', 'What limitations did they report?'],
+] as const
+
+// Show a window around the first matching word. The reader always gets the full passage.
+function Snippet({ question, text }: { question: string; text: string }) {
+  const words = question.match(/[\p{L}\p{N}]{4,}/gu)?.filter(w => !/^(what|when|which|were|does|have|that|with|from|this|authors|papers|their)$/i.test(w))
+  if (!words?.length) return <span>{text.slice(0, 260)}</span>
+  const match = new RegExp('(?<![\\p{L}\\p{N}])(' + words.join('|') + ')(?![\\p{L}\\p{N}])', 'iu')
+  const start = Math.max(0, text.search(match) - 45)
+  const snippet = text.slice(start, start + 260)
+  return <span>{start > 0 && '…'}{snippet.split(match).map((part, i) =>
+    i % 2 ? <mark key={i}>{part}</mark> : part)}</span>
 }
 
 function Progress({ stage, cloud }: { stage: string; cloud: boolean }) {
@@ -58,7 +75,8 @@ export function Search({ docs, excluded, open }: Props) {
   useEffect(() => {
     const parent = thread.current
     const latest = parent?.querySelector<HTMLElement>('.latest')
-    if (parent && latest) parent.scrollTop = latest.offsetTop - 16
+    const history = parent?.querySelector<HTMLElement>('.history')
+    if (parent && latest && history) parent.scrollTop = latest.offsetTop - history.offsetHeight
   }, [turns])
 
   function append(turn: Turn) {
@@ -124,27 +142,30 @@ export function Search({ docs, excluded, open }: Props) {
   return <section aria-label="Passage search" className="search">
     <div className="thread" ref={thread}>
       {!turns.length ? <div className="starter">
-        <div className="glyph"><Icon name={comparing ? 'compare' : 'search'} size={26}/></div>
-        <h2>{!scope.length ? 'Select a paper' : comparing ? 'Compare your papers' : 'What would you like to find?'}</h2>
+        <div className="glyph">{comparing ? <Icon name="compare" size={28}/> : <Logo/>}</div>
+        <h2>{!scope.length ? 'Select a paper' : comparing ? 'Compare your papers' : 'Ask your papers'}</h2>
         <p>{!scope.length ? 'Choose at least one PDF in the library.' : comparing ?
           'Name a shared dataset, split and metric to see the evidence for each paper.' :
-          'Find relevant passages, then ask Gemini for an answer with citations.'}</p>
+          'Search for evidence or start with a question below.'}</p>
         {!!scope.length && !comparing && <div className="prompts">
-          {['What methods did the authors use?', 'What were the main results?', 'What limitations did the authors mention?'].map(q =>
+          {prompts.map(([icon, q]) =>
             <button key={q} disabled={pending} onClick={() => { setQuery(q); setError(''); input.current?.focus() }}>
-              {q}<Icon name="right" size={15}/>
+              <Icon name={icon}/>{q}<Icon name="external" size={15}/>
             </button>)}
         </div>}
       </div> : <>
         <div className="bar history"><small>Recent questions · {turns.length} / 10</small>
-          <button className="link" disabled={pending} onClick={() => { setTurns([]); setError(''); input.current?.focus() }}>
+          <button className="link" disabled={pending} onClick={() => { setTurns([]); setQuery(''); setError(''); input.current?.focus() }}>
             <Icon name="edit" size={15}/>New chat
           </button>
         </div>
         {turns.map(({ id, question, mode, hits, comparison }, index) => {
           const latest = index === turns.length - 1
           return <details className={'turn' + (latest ? ' latest' : '')} key={id} open={latest}>
-            <summary><span>{question}</span><small>{comparison ? 'Comparison' : 'Passages'} · {modes[mode]}</small></summary>
+            <summary>
+              <small>{comparison ? 'Comparison' : 'Question'} · {modes[mode]}<Icon name="right" size={16}/></small>
+              <span>{question}</span>
+            </summary>
             {comparison && <ComparisonPanel initial={comparison} docs={selected}
               question={question} open={open} numberOf={numberOf} />}
             {hits && hits.length > 0 && <AnswerPanel question={question} sources={hits.map(h => h.passage)}
@@ -154,9 +175,9 @@ export function Search({ docs, excluded, open }: Props) {
               <ol>{hits.map(({ passage: p, score }, i) =>
                 <li key={p.documentId + '/' + p.page + '/' + p.startOffset}>
                   <button onClick={() => open(p)}>
-                    <strong>{i + 1}. PDF {numberOf(p.documentId)} · {p.filename} · p. {p.page}</strong>
-                    <small>{modes[mode]} {score.toFixed(4)}</small>
-                    <span>{p.text}</span>
+                    <strong><b>{i + 1}</b>{p.filename}<small>p. {p.page}</small><Icon name="external" size={15}/></strong>
+                    <Snippet question={question} text={p.text}/>
+                    <small>PDF {numberOf(p.documentId)} · {modes[mode]} {score.toFixed(4)}</small>
                   </button>
                 </li>
               )}</ol>

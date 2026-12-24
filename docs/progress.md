@@ -65,3 +65,11 @@ The mobile browser test at 390 × 844 uploaded all three public papers, excluded
 All 51 Pytest, 9 Vitest and 9 Playwright tests passed locally. Ruff checks, formatting, TypeScript and the production build passed. Vite warned about the 783 kB main JavaScript bundle. Pytest reported the Starlette test client deprecation, a local Qdrant index warning and a cache write warning.
 
 Headless Edge used desktop and mobile viewport sizes with the local FastAPI server. Gemini answers were simulated. A delayed browser route exercised cancellation while zooming the PDF, followed by a simulated outage and a successful BM25 retry. No live provider checks, physical phone testing, deployment or Phase 7 evaluation were performed.
+
+## Phase 6.5 · Interface refinements
+
+Updated the upload page, light and dark themes, document thumbnails, question history, search previews and citation links. Added three quick guides, an expanded desktop reading view and a highlight toggle. The search and comparison APIs stayed unchanged.
+
+All 51 Pytest, 9 Vitest and 11 Playwright tests passed locally. TypeScript, Vite, Ruff lint and formatting passed. Vite warned about the 791 kB JavaScript bundle. Pytest reported the existing Starlette deprecation and local Qdrant index warning.
+
+Headless Edge checked the upload page from 320 to 1440 pixels wide. At 390 × 844 the comparison score row for BERT and RoBERTa initially appeared partly behind the composer. After adjusting spacing, the browser test verified the row was visible before scrolling. The desktop check verified a highlighted citation remained in view after expanding the reader. Tests used simulated Gemini responses and browser viewport sizes. No physical phone or live provider testing was performed.

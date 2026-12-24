@@ -55,3 +55,11 @@ The mobile layout hides inactive panels with CSS so the page, zoom, scroll posit
 The embedding endpoint returns its matches in one response. The browser displays the stage and elapsed time during the wait. Cancellation aborts the request, keeps the question and permits a retry. Only the current controller can clear the pending state, so a late cancellation cannot overwrite a newer request. Answer claims still arrive through the existing SSE verifier.
 
 Try this with the public papers. Exclude the Transformer, search for “How many words in BooksCorpus and English Wikipedia?” and inspect BERT page 5. Compare SQuAD 2.0 test F1 for BERT-Large and RoBERTa. Open the 89.8 citation on page 9, zoom in, switch to Chat and return to Evidence. The [browser tests](../frontend/e2e/reader.spec.mjs) exercise these steps with a simulated Gemini response.
+
+## Phase 6.5 · Interface refinements
+
+[Welcome](../frontend/src/Welcome.tsx) uses a native dialog for the three quick guides. The illustrations are SVG and the app serves DM Sans locally. Theme variables cover the upload screen, results and reader. The stylesheet limits motion to readers who have not requested reduced motion.
+
+[Reader](../frontend/src/Reader.tsx) reuses the open PDF.js document to draw a small first-page thumbnail. Expanding the desktop reader changes the layout and keeps the conversation mounted. Hiding highlights only affects their opacity. Their positions still guide scrolling, and a new citation restores the overlay.
+
+[Search](../frontend/src/Search.tsx) starts a result preview near a matching word when possible. It marks literal question terms in the visible text. These marks help readers scan results. The original passage still goes to the reader and the existing verification steps still apply to every generated citation.

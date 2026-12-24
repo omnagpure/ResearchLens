@@ -1,4 +1,15 @@
 const paths = {
+  expand: 'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5',
+  shrink: 'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
+  highlight: 'm6 14 9-11 6 5-10 10-5-4Zm0 0-3 4h7l1-1M3 21h18',
+  check: 'M4 12l5 5L20 6',
+  guide: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3h.01',
+  forward: 'M4 12h16m-6-6 6 6-6 6',
+  external: 'M6 18 18 6M7 6h11v11',
+  quote: 'M4 6h6v7l-3 5H4l3-5H4zM14 6h6v7l-3 5h-3l3-5h-3z',
+  result: 'M4 20V4m0 16h16M9 16v-4m5 4V6m5 10V9',
+  method: 'M9 3h6m-5 0v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8',
+  flag: 'M5 21V4c5-4 9 3 15 0v10c-6 3-10-4-15 0',
   upload: 'M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
   compare: 'M4 4h6v16H4zM14 4h6v16h-6zM7 8h0m10 0h0',
@@ -27,43 +38,46 @@ export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: num
 }
 
 export function Logo() {
-  return <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-    <rect width="34" height="34" rx="10" fill="var(--primary)"/>
-    <g stroke="white" strokeLinecap="round" strokeWidth="2.2">
-      <circle cx="15" cy="15" r="8.5"/><path d="m21 21 6 6M11 13h8m-8 4h5"/>
+  return <svg width="37" height="37" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+    <g stroke="var(--accent)" strokeWidth="2.4">
+      <circle cx="17" cy="17" r="14"/>
+      <circle cx="20.5" cy="17" r="10.5"/>
+      <circle cx="24" cy="17" r="7"/>
+      <path d="m27.5 27.5 9 9" strokeWidth="4.6" strokeLinecap="round"/>
     </g>
   </svg>
 }
 
 export function PaperArt() {
-  return <svg className="art" viewBox="0 0 250 148" fill="none" aria-hidden="true">
+  return <svg className="art" viewBox="0 0 200 126" fill="none" aria-hidden="true">
     <defs>
-      <linearGradient id="sheet" x2="0.4" y2="1">
-        <stop stopColor="#fff"/><stop offset="1" stopColor="#eef4ff"/>
+      <linearGradient id="cover" x2=".35" y2="1">
+        <stop stopColor="#4d9d82"/><stop offset="1" stopColor="#126553"/>
       </linearGradient>
-      <linearGradient id="lens" x2=".8" y2="1">
-        <stop stopColor="#fff"/><stop offset="1" stopColor="#b9d3ff"/>
+      <linearGradient id="paper" x2=".4" y2="1">
+        <stop stopColor="white"/><stop offset="1" stopColor="#f2f2e9"/>
       </linearGradient>
     </defs>
     <g strokeLinecap="round" strokeLinejoin="round">
-      <g fill="#d5e4ff" stroke="#8baff8" strokeWidth="1.4">
-        <rect x="81" y="24" width="79" height="99" rx="7" transform="rotate(-17 120 74)"/>
-        <rect x="97" y="23" width="79" height="99" rx="7" transform="rotate(14 136 73)"/>
+      <g transform="rotate(-18 98 101)">
+        <rect x="54" y="23" width="74" height="76" rx="5" fill="#a6c5ba" stroke="#749b8e"/>
+        <path d="M64 35h38M64 43h50m-50 6h48m-48 6h36" stroke="#628e7e" strokeWidth="2"/>
       </g>
-      <g stroke="#527fe5" strokeWidth="1.7">
-        <path d="M94 12h49l20 20v78q0 8-8 8H94q-8 0-8-8V20q0-8 8-8Z" fill="url(#sheet)"/>
-        <path d="M143 12v15q0 5 5 5h15" fill="#d5e4ff"/>
+      <g transform="rotate(16 110 99)">
+        <rect x="75" y="18" width="75" height="81" rx="4" fill="#efe7d3" stroke="#c7bda7"/>
+        <path d="M87 31h39m-39 8h50m-50 6h50m-50 6h50" stroke="#b0a48e" strokeWidth="2"/>
       </g>
-      <path d="M101 35h24" stroke="#3867de" strokeWidth="5"/>
-      <path d="M101 49h46m-46 9h40m-40 9h30m-30 9h42m-42 9h30m-30 9h17" stroke="#a9bfee" strokeWidth="3.5"/>
-      <path d="m171 106 22 22" stroke="#224dc3" strokeWidth="12"/>
-      <path d="m172 104 22 22" stroke="#467afa" strokeWidth="6"/>
-      <circle cx="152" cy="86" r="28" fill="url(#lens)" stroke="#2858d7" strokeWidth="6"/>
-      <circle cx="152" cy="86" r="23" stroke="#fff" strokeWidth="2"/>
-      <path d="M138 79h23m-23 8h28m-28 8h18" stroke="#6389eb" strokeWidth="4"/>
-      <path d="M138 87h20" stroke="#ffbd44" strokeWidth="6"/>
-      <path d="M53 40V26m-7 7h14m135 13V28m-9 9h18m-3 45h8m-4-4v8M50 100v8m-4-4h8" stroke="#6994f4" strokeWidth="2.6"/>
-      <circle cx="61" cy="71" r="3" fill="#96baff"/><circle cx="178" cy="14" r="2" fill="#6994f4"/>
+      <g transform="rotate(-4 100 60)">
+        <rect x="63" y="7" width="77" height="99" rx="4" fill="url(#paper)" stroke="#a1b4aa"/>
+        <path d="M73 20h30" stroke="#407564" strokeWidth="4"/>
+        <path d="M73 28h55m-55 5h48m-48 5h53M73 61h55m-55 5h38" stroke="#bccac1" strokeWidth="2"/>
+        <path d="M115 7v17l5-4 5 4V7" fill="#e1a54d"/>
+        <path d="M73 54l13-7 10 5 10-6 6 2 15-7" stroke="#438975" strokeWidth="2"/>
+        <path d="M73 54l13-2 10 1 10-4 6 3 15-5" stroke="#dfb46c" strokeWidth="1.5"/>
+      </g>
+      <path d="M43 61q-5 0-4 6l7 41q1 6 7 6h94q6 0 7-6l7-48q1-6-5-6h-36q-4 0-7 3l-6 4Z" fill="url(#cover)" stroke="#216f59"/>
+      <path d="M45 63h62l8-6h40" stroke="#d3ffef" strokeOpacity=".5"/>
+      <path d="M100 96V74m-9 9 9-9 9 9M89 99h22" stroke="#fff" strokeWidth="2.6"/>
     </g>
   </svg>
 }

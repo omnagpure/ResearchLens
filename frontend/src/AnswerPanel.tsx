@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Icon } from './Icons'
 import { Button } from '@/components/ui/button'
 import { api, checked, generationSignal } from './api'
 import type { Passage } from './passages'
@@ -53,11 +54,11 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
 
   return <div className="answer">
     <div className="bar">
-      <strong>Answer from selected papers</strong>
+      <strong className="row"><Icon name="quote"/>{result && claims.length ? 'Cited answer' : 'Ask about these passages'}</strong>
       {pending ? <Button variant="outline" onClick={() => active.current?.abort()}>Cancel answer</Button>
         : <Button onClick={ask}>Ask Gemini Flash</Button>}
     </div>
-    <p>Asking sends your question and up to {sources.length} selected {sources.length === 1 ? 'excerpt' : 'excerpts'} to Gemini.
+    <p>Gemini receives your question and up to {sources.length} {sources.length === 1 ? 'excerpt' : 'excerpts'} to Gemini.
       Use public, non-sensitive material only.</p>
     <details>
       <summary>Preview the evidence</summary>
@@ -73,7 +74,7 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
         return <blockquote key={i}>
           <p>“{quote}”</p>
           <button className="link" onClick={() => open(p)}>
-            [S{index+1}] PDF {numberOf(p.documentId)} · {p.filename} · page {p.page} ↗
+            <Icon name="papers" size={15}/>PDF {numberOf(p.documentId)} · {p.filename} · page {p.page}<Icon name="external" size={14}/>
           </button>
         </blockquote>
       })}
