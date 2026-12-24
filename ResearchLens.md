@@ -2,7 +2,7 @@
 
 **Goal** — Help readers ask questions about their own PDFs, compare findings across documents and verify each claim against the original page.
 
-**Status** — [Python migration through Phase 5](docs/progress.md). The hosting budget is ₹0. See the [stack and data handling plan](docs/phase-1.md).
+**Status** — [Python migration through Phase 6](docs/progress.md). The hosting budget is ₹0. See the [stack and data handling plan](docs/phase-1.md).
 
 ## How it works
 

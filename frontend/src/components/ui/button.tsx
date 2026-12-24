@@ -8,8 +8,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'border-0 bg-[#12584f] px-5 py-3 text-white enabled:hover:bg-[#073f39]',
-        outline: 'border border-[#bad6ca] bg-white px-3 py-2 text-[#12584f]',
+        default: 'primary',
+        outline: 'secondary',
       },
     },
     defaultVariants: { variant: 'default' },

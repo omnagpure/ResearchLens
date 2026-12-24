@@ -4,7 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>ResearchLens · Document library</title>
+    <title>ResearchLens · Research workspace</title>
+    <script>
+      try {
+        const theme = localStorage.getItem('researchlens-theme')
+        document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      } catch {}
+    </script>
   </head>
   <body style="margin:0">
     <div id="root"></div>

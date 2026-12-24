@@ -1,6 +1,6 @@
 # ResearchLens
 
-ResearchLens helps readers compare research papers and check answers against the original PDF pages. The migration to Python covers Phases 1–5. The previous implementation is preserved at `phase4-before-python`.
+ResearchLens helps readers compare research papers and check answers against the original PDF pages. The migration to Python covers Phases 1–6. The previous implementation is preserved at `phase4-before-python`.
 
 ## Run locally
 
@@ -34,6 +34,14 @@ Adding a PDF sends its bytes to FastAPI for extraction. The browser saves each P
 
 For end-to-end tests install Chromium with `npx playwright install chromium` in `frontend` and run `npm run e2e`. To use an installed Edge browser in PowerShell, set `$env:PW_CHANNEL = 'msedge'` first. The tests launch local services on ports 15173 and 18001 with simulated Gemini responses. The public-paper test skips when the three evaluation PDFs are absent.
 
+## Workspace
+
+On desktop, collapse **Library** or hide **Evidence** for more room. On smaller screens, switch between **Library**, **Chat** and **Evidence**. Check a file to include it in searches. Click its name to read it without changing the selection. Open a citation to jump to the highlighted passage. Use the percentage button to return to page width.
+
+The conversation keeps up to ten searches or comparisons in memory. Expand an earlier question to see its evidence. Each question runs independently. Changing the paper selection, reloading or choosing **New chat** clears the conversation. The browser retains saved PDFs and the chosen theme.
+
+Use `/` outside an input to focus the question box, `Enter` to submit, `Esc` to return from evidence and `?` for shortcuts. If a search stalls, select **Cancel** to keep the question, then **Retry** or switch to **BM25**.
+
 ## Search
 
 BM25 works with no keys. To enable remote semantic and hybrid search, copy `backend/.env.example` to `backend/.env` and set `GEMINI_API_KEY`, `QDRANT_URL` (HTTPS cluster URL) and `QDRANT_API_KEY`. Restart FastAPI. Use only free quotas. Keep credentials out of Vite and Git.
@@ -58,7 +66,7 @@ From `backend`, run `uv run python -m app.demo` for the offline public-paper che
 
 1. Select two to five PDFs, choose **Compare papers** and keep **BM25** for a local comparison without API keys. For PDFs saved before Phase 5, remove and re-add them from your original files to extract table positions.
 2. Name the dataset, split, metric and models. With the three public papers, try “Compare SQuAD 2.0 test F1 for BERT-Large and RoBERTa” and choose **Build comparison**.
-3. Follow a page link to check a value or inspect the excerpts below the table. **Missing** means the selected excerpts did not establish that value. Changing the question or selection clears the comparison.
+3. Follow a page link to check a value or inspect the excerpts below the table. **Missing** means the selected excerpts did not establish that value. A new question collapses the previous comparison. Changing the selected papers clears it.
 
 BERT-Large reports 83.1 on PDF page 7 and RoBERTa reports 89.8 on page 9. RoBERTa page 8 describes different fine-tuning data, so the 6.7-point gap cannot be attributed to masking alone. The Transformer paper has no supported score for this question.
 

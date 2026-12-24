@@ -1,7 +1,8 @@
+import { Icon, Logo, PaperArt } from './Icons'
 import { Search } from './Search'
 import { Button } from '@/components/ui/button'
 import { createRoot } from 'react-dom/client'
-import { cleanupCloud, dropDocuments, savedFiles, type Saved } from "./library"
+import { cleanupCloud, dropDocuments, savedFiles, type Saved } from './library'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
@@ -12,19 +13,13 @@ import './style.css'
 
 GlobalWorkerOptions.workerSrc = workerUrl
 
-function UploadIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" />
-  </svg>
-}
-
 function Status({ item }: { item: Entry }) {
   if (item.error) return <span className="warning">{item.error}</span>
   if (item.result) {
     const { pages, readable, warnings } = item.result
+    const count = readable.reduce((sum, p) => sum + p.passages.length, 0)
     return <>
-      <span>{readable.length} of {pages} pages · {readable.reduce((sum, p) => sum + p.passages.length, 0)} passages</span>
+      <span>{readable.length} of {pages} {pages === 1 ? 'page' : 'pages'} · {count} {count === 1 ? 'passage' : 'passages'}</span>
       {!!warnings.length && <details className="warning">
         <summary>{warnings.length} warnings</summary>
         {warnings.map(w => <p key={w}>{w}</p>)}
@@ -45,12 +40,32 @@ function App() {
   const batch = useRef<AbortController | null>(null)
   const ready = useMemo(() => items.flatMap(item => item.result ? [item.result] : []), [items])
   const [excluded, setExcluded] = useState(new Set<string>())
-  const [target, setTarget] = useState<Passage>()
+  const [target, setTarget] = useState<{ passage: Passage }>()
+  const [view, setView] = useState<'library' | 'chat' | 'reader'>('chat')
+  const [library, setLibrary] = useState(true)
+  const [evidence, setEvidence] = useState(true)
   const reader = useRef<HTMLDivElement>(null)
+  const help = useRef<HTMLDialogElement>(null)
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
+  useEffect(() => {
+    const theme = dark ? 'dark' : 'light'
+    document.documentElement.dataset.theme = theme
+    try { localStorage.setItem('researchlens-theme', theme) } catch { /* session only */ }
+  }, [dark])
+
   function open(passage: Passage) {
     setActive(passage.documentId)
-    setTarget(passage)
-    requestAnimationFrame(() => reader.current?.scrollIntoView({ block: 'start' }))
+    setTarget({ passage })
+    showReader()
+  }
+  function showReader() {
+    setEvidence(true)
+    setView('reader')
+    requestAnimationFrame(() => reader.current?.focus({ preventScroll: true }))
+  }
+  function focusSearch() {
+    setView('chat')
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.composer input')?.focus())
   }
   const selected = ready.find(d => d.documentId === active) ?? ready[0]
   const bytes = ready.reduce((sum, d) => sum + d.bytes, 0)
@@ -67,15 +82,22 @@ function App() {
 
   async function add(files: File[], stored: Saved[] = []) {
     if (!files.length || batch.current) return
+    if (!stored.length) {
+      setView('library')
+      setLibrary(true)
+    }
     const controller = new AbortController()
     batch.current = controller
     setBusy(true)
     try {
-      await ingest(files, ready, entry => {
+      const loaded = await ingest(files, ready, entry => {
         setItems(old => old.some(e => e.documentId === entry.documentId)
           ? old.map(e => e.documentId === entry.documentId ? entry : e)
           : [...old, entry])
       }, controller.signal, stored)
+      if (!stored.length && !ready.length && loaded.length === files.length) {
+        setView(current => current === 'library' ? 'chat' : current)
+      }
     } finally {
       if (controller.signal.aborted) setItems(old => old.filter(e => e.result || e.error))
       batch.current = null
@@ -103,93 +125,154 @@ function App() {
     }
     setItems(old => id ? old.filter(item => item.documentId !== id) : [])
     setExcluded(old => new Set(id ? [...old].filter(key => key !== id) : []))
-    if (!id || target?.documentId === id) setTarget(undefined)
+    if (!id || target?.passage.documentId === id) setTarget(undefined)
     if (!id || active === id) setActive('')
+    if (!id || items.length === 1) setView('chat')
   }
 
-  if (restoring) return <p role="status" className="p-6">Restoring your library...</p>
-  const browse = <Button className="primary" disabled={busy} onClick={() => input.current?.click()}>
-    <UploadIcon /> {items.length ? 'Add PDFs' : 'Choose PDFs'}
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (help.current?.open || e.ctrlKey || e.metaKey || e.altKey || e.isComposing ||
+          (e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) return
+      if (e.key === '?') help.current?.showModal()
+      else if (e.key === '/' && selected) focusSearch()
+      else if (e.key === 'Escape' && view === 'reader') focusSearch()
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [selected, view])
+
+  const browse = <Button disabled={busy} onClick={() => input.current?.click()}>
+    <Icon name={items.length ? 'add' : 'upload'}/> {items.length ? 'Add PDFs' : 'Choose PDFs'}
   </Button>
+  const themeLabel = 'Use ' + (dark ? 'light' : 'dark') + ' theme'
+  const privacy = 'PDFs go to the server for text extraction. This browser saves the files and text.'
   return <>
-    <header><div className="wrap bar">
-      <div className="brand">
-        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <rect width="32" height="32" rx="9" fill="#12584f" />
-          <circle cx="14" cy="14" r="8" stroke="#fff" strokeWidth="2" />
-          <path d="m20 20 6 6M10 12h8m-8 4h5" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
-        </svg> ResearchLens
+    <header className="bar">
+      <div className="brand"><Logo/>ResearchLens</div>
+      <div className="row">
+        <button className="shortcuts" onClick={() => help.current?.showModal()} aria-label="Keyboard shortcuts">
+          <Icon name="keyboard" size={20}/><span>Shortcuts</span>
+        </button>
+        <button className="icon" title={themeLabel} aria-label={themeLabel} onClick={() => setDark(!dark)}>
+          <Icon name={dark ? 'sun' : 'moon'} size={20}/>
+        </button>
       </div>
-      <span className="local">Document reader</span>
-    </div></header>
-    <main className={'wrap' + (dragging ? ' dragging' : '')}
-      onDragOver={e => { e.preventDefault(); if (!busy) setDragging(true) }}
+    </header>
+    <dialog ref={help} aria-label="Keyboard shortcuts">
+      <div className="bar"><h2>Keyboard shortcuts</h2>
+        <button className="icon" aria-label="Close shortcuts" onClick={() => help.current?.close()}><Icon name="close"/></button>
+      </div>
+      <p className="bar">Focus the question box <kbd>/</kbd></p>
+      <p className="bar">Show shortcuts <kbd>?</kbd></p>
+      <p className="bar">Submit a question <kbd>Enter</kbd></p>
+      <p className="bar">Leave evidence or close this dialog <kbd>Esc</kbd></p>
+      <p className="bar">Move between controls <kbd>Tab</kbd></p>
+    </dialog>
+    <main className={dragging ? 'dragging' : ''}
+      onDragOver={e => { e.preventDefault(); if (!busy && !restoring) setDragging(true) }}
       onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false) }}
-      onDrop={e => { e.preventDefault(); setDragging(false); void add([...e.dataTransfer.files]) }}>
+      onDrop={e => { e.preventDefault(); setDragging(false); if (!restoring) void add([...e.dataTransfer.files]) }}>
       <input hidden ref={input} type="file" multiple accept=".pdf,application/pdf" aria-label="PDF files"
-        disabled={busy} onChange={e => { void add(Array.from(e.target.files ?? [])); e.target.value = '' }} />
-      <div className="bar heading">
-        <div>
-          <h1>Document library</h1>
-          <p>Adding PDFs sends them to FastAPI for extraction. Originals and text are saved in this browser.</p>
-        </div>
-        {items.length > 0 && (busy
-          ? <button onClick={() => batch.current?.abort()}>Cancel pending files</button>
-          : browse)}
-      </div>
-      {cleanupFailed && <p role="alert">Cloud deletion pending. <button onClick={cleanup}>Retry deletion</button></p>}
+        disabled={busy || restoring} onChange={e => { void add(Array.from(e.target.files ?? [])); e.target.value = '' }} />
+      {cleanupFailed && <p role="alert">Cloud deletion pending. <button className="link" onClick={cleanup}>Retry deletion</button></p>}
       {notice && <p role="alert">{notice}</p>}
-      {!items.length ? <section className="drop">
-        <svg width="106" height="92" viewBox="0 0 106 92" fill="none" aria-hidden="true">
-          <g stroke="#20685c" strokeWidth="1.7" strokeLinejoin="round">
-            <rect x="15" y="16" width="51" height="64" rx="5" transform="rotate(-13 40 48)" fill="#d1e9df"/>
-            <path d="M43 9h31l15 15v52a5 5 0 0 1-5 5H43a5 5 0 0 1-5-5V14a5 5 0 0 1 5-5Z" fill="white"/>
-            <path d="M74 9v15h15M49 34h29m-29 9h29m-29 9h21m-21 9h25"/>
-          </g>
-          <path d="M48 49h25v7H48z" fill="#efbd54" opacity=".6"/>
-        </svg>
-        <h2>Drop your PDFs here</h2>
-        <p>Choose up to five text-based papers to read together.</p>
-        {browse}
-        <small>10 MiB and 100 pages per file · 30 MiB and 250 pages total</small>
-      </section> : <div className="workspace">
-        <aside>
-          <div className="bar">
-            <strong>Files ({ready.length}/5)</strong>
-            <button className="link" disabled={busy} onClick={() => remove()}>Clear all</button>
+      {restoring ? <p className="placeholder" role="status">Restoring your library…</p> :
+        !items.length ? <div className="welcome">
+          <div>
+            <h1>Explore your papers</h1>
+            <p>Ask questions, compare findings and follow citations back to the page.</p>
+            <section className="drop">
+              <PaperArt/>
+              <h2>Drop your PDFs here</h2>
+              <p>Up to 5 text-based PDFs · 10 MiB and 100 pages each</p>
+              {browse}
+              <small>30 MiB and 250 pages total</small>
+            </section>
+            <div className="features">
+              <div><Icon name="search"/><strong>Find passages</strong><p>Search across selected papers.</p></div>
+              <div><Icon name="compare"/><strong>Compare papers</strong><p>See results side by side.</p></div>
+              <div><Icon name="book"/><strong>Check citations</strong><p>Open highlighted evidence.</p></div>
+            </div>
+            <small className="privacy"><Icon name="laptop" size={16}/>{privacy}</small>
           </div>
-          <p className="usage">{(bytes / 1048576).toFixed(1)} / 30 MiB · {pages} / 250 pages</p>
-          <ul aria-live="polite">
-            {items.map(item => <li key={item.documentId} className={selected?.documentId === item.documentId ? 'current' : ''}>
-              <div className="file">
-                {item.result && <input type="checkbox" aria-label={'Include ' + item.filename + ' in search'}
-                  checked={!excluded.has(item.documentId)} onChange={() => setExcluded(old => {
-                    const next = new Set(old)
-                    if (next.has(item.documentId)) next.delete(item.documentId)
-                    else next.add(item.documentId)
-                    return next
-                  })}/>}
-                <button className="filename" disabled={!item.result} aria-pressed={selected?.documentId === item.documentId}
-                  onClick={() => { setTarget(undefined); setActive(item.documentId) }}>
-                  {item.result && (ready.indexOf(item.result) + 1) + '. '}{item.filename}</button>
-                <button className="remove" disabled={busy} aria-label={'Remove ' + item.filename}
-                  onClick={() => remove(item.documentId)}>×</button>
+        </div> : <>
+          <nav className="mobile" aria-label="Workspace">
+            <button aria-pressed={view === 'library' || !selected} onClick={() => setView('library')}><Icon name="library"/>Library ({ready.length})</button>
+            <button aria-pressed={view === 'chat' && !!selected} disabled={!selected} onClick={() => setView('chat')}><Icon name="chat"/>Chat</button>
+            <button aria-pressed={view === 'reader' && !!selected} disabled={!selected} onClick={showReader}><Icon name="book"/>Evidence</button>
+          </nav>
+          <div className="workspace" data-view={selected ? view : 'library'}>
+            <aside className={library || !selected ? '' : 'collapsed'} aria-label="Document library">
+              <div className="bar heading">
+                <h2><Icon name="library"/>Library</h2>
+                {selected && <button className="desktop icon" title="Collapse library" aria-label="Collapse library" onClick={() => { setLibrary(false); focusSearch() }}><Icon name="panel"/></button>}
               </div>
-              <Status item={item}/>
-            </li>)}
-          </ul>
-        </aside>
-        {selected ? <div className="content">
-          <Search key={JSON.stringify([ready.map(d => d.documentId), [...excluded]])}
-            docs={ready} excluded={excluded} open={open} />
-          <div ref={reader}>
-            <Reader key={selected.documentId} doc={selected} target={target} onNavigate={() => setTarget(undefined)} />
+              <div className="libraryBody">
+                {busy ? <button className="outline" onClick={() => batch.current?.abort()}>Cancel pending files</button> : browse}
+                <div className="bar usage">
+                  <strong>Files ({ready.length}/5)</strong>
+                  <button className="link" disabled={busy} onClick={() => remove()}>Clear all</button>
+                </div>
+                <ul aria-live="polite">
+                  {items.map(item => <li key={item.documentId} className={selected?.documentId === item.documentId ? 'current' : ''}>
+                    <div className="file">
+                      {item.result && <input type="checkbox" aria-label={'Include ' + item.filename + ' in search'}
+                        checked={!excluded.has(item.documentId)} onChange={() => setExcluded(old => {
+                          const next = new Set(old)
+                          if (next.has(item.documentId)) next.delete(item.documentId)
+                          else next.add(item.documentId)
+                          return next
+                        })}/>}
+                      <button className="filename" disabled={!item.result} aria-pressed={selected?.documentId === item.documentId}
+                        onClick={() => {
+                          if (active !== item.documentId) setTarget(undefined)
+                          setActive(item.documentId)
+                          showReader()
+                        }}>
+                        {item.result && (ready.indexOf(item.result) + 1) + '. '}{item.filename}</button>
+                      <button className="icon" disabled={busy} aria-label={'Remove ' + item.filename}
+                        onClick={() => remove(item.documentId)}><Icon name="close" size={16}/></button>
+                    </div>
+                    <Status item={item}/>
+                  </li>)}
+                </ul>
+                <small>Check papers to include them in search. Changing the selection clears the conversation.</small>
+              </div>
+              <footer>
+                <div className="bar">{(bytes / 1048576).toFixed(1)} / 30 MiB <span>{pages} / 250 pages</span></div>
+                <p>{privacy}</p>
+              </footer>
+            </aside>
+            {selected ? <>
+              <div className="conversation">
+                <div className="bar heading">
+                  <div className="row">
+                    {!library && <button className="desktop icon" title="Show library" aria-label="Show library" onClick={() => {
+                      setLibrary(true)
+                      requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('aside .heading button')?.focus())
+                    }}><Icon name="panel"/></button>}
+                    <h2><Icon name="chat"/>Conversation</h2>
+                  </div>
+                  {!evidence && <button className="desktop link" onClick={showReader}><Icon name="book"/>Evidence</button>}
+                </div>
+                <Search key={JSON.stringify([ready.map(d => d.documentId), [...excluded]])}
+                  docs={ready} excluded={excluded} open={open} />
+              </div>
+              <div ref={reader} className={'evidence' + (evidence ? '' : ' collapsed')} tabIndex={-1} role="region" aria-label="Evidence">
+                <div className="bar heading">
+                  <h2><Icon name="book"/>Evidence</h2>
+                  <button className="desktop icon" title="Hide evidence" aria-label="Hide evidence" onClick={() => { setEvidence(false); focusSearch() }}><Icon name="close"/></button>
+                </div>
+                <Reader key={selected.documentId} doc={selected} target={target} onNavigate={() => setTarget(undefined)} />
+              </div>
+            </> : <section className="placeholder desktop">{busy ? 'Reading your files…' : 'Add a readable PDF to inspect its passages.'}</section>}
           </div>
-        </div> :
-          <section className="placeholder">{busy ? 'Reading your files…' : 'Add a readable PDF to inspect its passages.'}</section>}
-      </div>}
-      <footer>Use Clear all to remove saved PDFs from this browser.</footer>
+        </>}
     </main>
   </>
 }
+
 createRoot(document.getElementById('root')!).render(<App />)

@@ -55,3 +55,13 @@ On commit `8c6eec6`, live Gemini Flash reviews passed Q08 and Q09 after manual r
 The application now paces embedding requests and retries transient Gemini failures. In one live run per method, indexing 200 passages and returning the first hybrid search results took 145.09 seconds with manual pacing and 135.77 seconds with automatic pacing, a reduction of 9.32 seconds (6.4%). The automatic run had no HTTP 429 responses. Subsequent queries reused the vectors, and cleanup removed all 200 test vectors.
 
 All 51 Pytest, 9 Vitest and 5 Playwright tests passed locally, along with Ruff, TypeScript and the production build. Simulated provider tests verified successful recovery. Live Flash reviews exhausted their retries during provider errors and timeouts. The [engineering issue log](issues.md) records both outcomes.
+
+## Phase 6 · Frontend and integration
+
+The desktop workspace now places conversation and evidence side by side with a collapsible library. Smaller screens switch between Library, Chat and Evidence while retaining reading position. The viewer supports 100–250% zoom. Other additions include light and dark themes, keyboard shortcuts, a ten-question session history and search progress with cancellation and retry.
+
+The mobile browser test at 390 × 844 uploaded all three public papers, excluded the Transformer, checked a cited BooksCorpus answer and compared BERT-Large with RoBERTa. The comparison showed 83.1 and 89.8. Opening the second score displayed the highlighted passage on page 9. Returning from Chat preserved the page, 125% zoom and scroll offset. Reopening the same citation after scrolling away brought the highlight back into view. At 320 × 640 a failed upload stayed visible while the readable PDF remained searchable.
+
+All 51 Pytest, 9 Vitest and 9 Playwright tests passed locally. Ruff checks, formatting, TypeScript and the production build passed. Vite warned about the 783 kB main JavaScript bundle. Pytest reported the Starlette test client deprecation, a local Qdrant index warning and a cache write warning.
+
+Headless Edge used desktop and mobile viewport sizes with the local FastAPI server. Gemini answers were simulated. A delayed browser route exercised cancellation while zooming the PDF, followed by a simulated outage and a successful BM25 retry. No live provider checks, physical phone testing, deployment or Phase 7 evaluation were performed.

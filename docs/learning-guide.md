@@ -43,3 +43,15 @@ The [Gemini adapter](../backend/app/gemini.py) limits each call to three attempt
 Each provider attempt has a 45-second timeout. Generation shares a 105-second deadline across all attempts, leaving 15 seconds before the browser's timeout. The stream emits one final result or error. Check that event even when the HTTP status is 200.
 
 The embedding budget stores a timestamp per attempted text. Before sending a batch it waits for enough old timestamps to expire. A two-second margin around the one-minute window accounts for network timing. This local policy cannot track other processes, token limits or daily usage. [Retrieval](../backend/app/retrieval.py) looks up existing vectors before embedding, saves each completed batch and stops pending work when the browser disconnects. [Regression tests](../backend/tests/test_gemini.py) use a simulated clock to check timing and resume behavior without contacting providers.
+
+## Phase 6 · Workspace and evidence
+
+[App](../frontend/src/main.tsx) separates which document is open from which documents are included. Opening a citation changes the viewer without triggering a search. Changing the included documents changes the React key of [Search](../frontend/src/Search.tsx). React then unmounts the old conversation, aborts its requests and starts with an empty history for the new selection.
+
+Each completed search stores its own question, search method and resolved passages or comparison. Stable turn IDs keep streamed claims and reviews attached to the right question when an older turn collapses. The last ten turns live in memory. Questions are independent and only the current evidence is sent for review.
+
+The mobile layout hides inactive panels with CSS so the page, zoom, scroll position and draft survive tab switches. [Reader](../frontend/src/Reader.tsx) uses normalized regions to keep highlights aligned at different widths. Clicking a citation creates a fresh target even if the passage is already selected. The viewer scrolls to the first highlight after PDF.js renders the page. Switching back through the Evidence tab leaves manual scrolling intact.
+
+The embedding endpoint returns its matches in one response. The browser displays the stage and elapsed time during the wait. Cancellation aborts the request, keeps the question and permits a retry. Only the current controller can clear the pending state, so a late cancellation cannot overwrite a newer request. Answer claims still arrive through the existing SSE verifier.
+
+Try this with the public papers. Exclude the Transformer, search for “How many words in BooksCorpus and English Wikipedia?” and inspect BERT page 5. Compare SQuAD 2.0 test F1 for BERT-Large and RoBERTa. Open the 89.8 citation on page 9, zoom in, switch to Chat and return to Evidence. The [browser tests](../frontend/e2e/reader.spec.mjs) exercise these steps with a simulated Gemini response.
