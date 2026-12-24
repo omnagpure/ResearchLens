@@ -61,9 +61,12 @@ function Progress({ stage, cloud }: { stage: string; cloud: boolean }) {
 }
 
 export function Search({ docs, excluded, current, open }: Props) {
-  const [query, setQuery] = useState('')
+  const [searchDraft, setSearchDraft] = useState('')
+  const [comparisonDraft, setComparisonDraft] = useState('')
   const [mode, setMode] = useState<keyof typeof modes>('keyword')
   const [comparing, setComparing] = useState(false)
+  const query = comparing ? comparisonDraft : searchDraft
+  const setQuery = comparing ? setComparisonDraft : setSearchDraft
   const [turns, setTurns] = useState<Turn[]>([])
   const [stage, setStage] = useState('')
   const [error, setError] = useState('')
@@ -162,7 +165,7 @@ export function Search({ docs, excluded, current, open }: Props) {
   return <section aria-label="Passage search" className="search">
     {turns.length > 0 && <div className="thread" ref={thread}>
       <div className="bar history"><small>Recent questions · {turns.length} / 10</small>
-        <button className="link" disabled={pending} onClick={() => { setTurns([]); setQuery(''); setError(''); input.current?.focus() }}>
+        <button className="link" disabled={pending} onClick={() => { setTurns([]); setSearchDraft(''); setComparisonDraft(''); setError(''); input.current?.focus() }}>
           <Icon name="edit" size={15}/>Clear history
         </button>
       </div>
@@ -179,16 +182,23 @@ export function Search({ docs, excluded, current, open }: Props) {
           {hits && hits.length > 0 && <AnswerPanel question={question} sources={hits.map(h => h.passage)}
             scope={scope} open={open} numberOf={numberOf} />}
           {hits && <>
-            <h3 role="status">{hits.length ? 'Top passages' : 'No matching passages. Try a different keyword.'}</h3>
-            <ol>{hits.map(({ passage: p, score }, i) =>
-              <li key={p.documentId + '/' + p.page + '/' + p.startOffset}>
+            <div className="results-heading">
+              <h3 role="status">{hits.length ? 'Top passages' : 'No matching passages. Try a different keyword.'}</h3>
+              {hits.length > 0 && scope.length === 1 && <small>{selected[0].filename}</small>}
+            </div>
+            <ol className="result-cards">{hits.map(({ passage: p }) => {
+              const heading = p.text.match(/^(?:chapter|section|unit|module|appendix)\s+(?:[0-9]+(?:\.[0-9]+)*|[IVXLCDM]+|[A-Z])(?:[.:–—-]\s+[^\n.!?]{1,65})?(?=\s*\n|$)/i)?.[0]
+              return <li key={p.documentId + '/' + p.page + '/' + p.startOffset}>
                 <button aria-current={current === p ? true : undefined} onClick={() => open(p)}>
-                  <strong><b>{i + 1}</b>{p.filename}<small>{p.ocr && 'OCR · '}p. {p.page}</small><Icon name="external" size={15}/></strong>
+                  <strong>{p.ocr && 'OCR · '}p. {p.page}{scope.length > 1 && <em>{p.filename}</em>}<Icon name="external" size={14}/></strong>
+                  {heading && <b className="section-name">{heading}</b>}
                   <Snippet question={question} text={p.text}/>
-                  <small>PDF {numberOf(p.documentId)} · {modes[mode]} {score.toFixed(4)}</small>
                 </button>
               </li>
-            )}</ol>
+            })}</ol>
+            {!!hits.length && <details className="rank-details"><summary>Ranking details</summary>
+              {hits.map(({ passage: p, score }, i) => <p key={i}>#{i + 1} · PDF {numberOf(p.documentId)} · p. {p.page} · {modes[mode]} {score.toFixed(4)}</p>)}
+            </details>}
           </>}
         </details>
       })}

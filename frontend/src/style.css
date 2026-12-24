@@ -479,3 +479,22 @@ canvas { width: 100%; display: block }
   .paper[data-highlight=true] i { animation: passage-emphasis .65s ease-out }
   @keyframes passage-emphasis { from { background-color: #659df780 } }
 }
+
+.results-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px }
+.results-heading small { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.result-cards { display: grid; gap: 7px }
+.result-cards li button { padding: 11px 13px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg) }
+.result-cards li strong { font: 600 12px/1.5 var(--mono); gap: 9px }
+.result-cards li strong svg { margin-left: auto }
+.result-cards li em { font: 500 13px/1.4 var(--sans); color: var(--muted); overflow-wrap: anywhere }
+.result-cards li span { margin-bottom: 0; line-height: 1.55 }
+.result-cards li .section-name { display: block; margin-top: 6px; background: none; text-align: left; width: auto }
+.rank-details summary { color: var(--muted); font-size: 12px }
+.rank-details p { font-family: var(--mono); font-size: 12px }
+.comparison-views, .composer .actions { display: inline-flex; max-width: 100%; padding: 3px; gap: 2px; border-radius: 7px; background: var(--bg); border: 1px solid var(--line) }
+.comparison-views { margin: 8px 0 }
+.comparison-views button, .composer .actions button { border: 0; border-radius: 4px; padding: 5px 9px; color: var(--muted); font-size: 13px }
+.comparison-views button[aria-pressed=true], .composer .actions button[aria-pressed=true] { color: var(--ink); background: var(--subtle) }
+.comparison-sources section { padding: 12px 14px; border: 1px solid var(--line); border-radius: 7px; margin-bottom: 8px }
+.comparison-sources section h3 { margin: 0; overflow-wrap: anywhere }
+.comparison-sources blockquote { margin-top: 10px; border-left: 2px solid var(--edge); padding-left: 12px }

@@ -16,6 +16,7 @@ type Props = {
 
 export function ComparisonPanel({ initial, question, docs, numberOf, open }: Props) {
   const [result, setResult] = useState<Awaited<ReturnType<typeof readComparison>>>()
+  const [layout, setLayout] = useState<'table' | 'sources'>('table')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const active = useRef<AbortController | null>(null)
@@ -72,7 +73,18 @@ export function ComparisonPanel({ initial, question, docs, numberOf, open }: Pro
       : metrics ? 'Select a page to verify a value. Missing entries have no supporting text.'
       : 'Select a page link to read the full passage.'}</p>
     {sources.some(p => p.ocr) && <p className="ocr-note">Check OCR text and numbers against the original scans.</p>}
-    <div className={metrics ? 'matrix' : 'matrix excerpts'} role="region" aria-label="Comparison table" tabIndex={0}>
+    <div className="comparison-views" role="group" aria-label="Comparison view">
+      <button aria-pressed={layout === 'table'} onClick={() => setLayout('table')}>Side by side</button>
+      <button aria-pressed={layout === 'sources'} onClick={() => setLayout('sources')}>Sources by PDF</button>
+    </div>
+    {layout === 'sources' ? <div className="comparison-sources">
+      {docs.map((doc, i) => <section key={doc.documentId}>
+        <h3>{doc.filename}</h3>
+        {excerpts[i].length ? excerpts[i].map(p => <blockquote key={sources.indexOf(p)}>
+          {citation(sources.indexOf(p))}<p>{p.text}</p>
+        </blockquote>) : <p>No matching passage</p>}
+      </section>)}
+    </div> : <div className={metrics ? 'matrix' : 'matrix excerpts'} role="region" aria-label="Comparison table" tabIndex={0}>
       <table style={metrics ? undefined : { minWidth: `calc(${docs.length} * min(225px, 46cqi))` }}>
         <thead><tr>
           {metrics && <th scope="col">Detail</th>}
@@ -107,7 +119,7 @@ export function ComparisonPanel({ initial, question, docs, numberOf, open }: Pro
           </tr>
         )}</tbody>
       </table>
-    </div>
+    </div>}
     {metrics && pairs.map(pair => <div className={'interpretation ' + pair.kind} key={pair.left + '-' + pair.right}>
       <div className="bar flex-wrap">
         <strong>{kinds[pair.kind]}</strong>
@@ -118,7 +130,7 @@ export function ComparisonPanel({ initial, question, docs, numberOf, open }: Pro
     </div>)}
     {coverage === 1 && <p>Only one document has a match. Try another search term.</p>}
     {!!sources.length && <>
-      {metrics && <details className="evidence-list">
+      {metrics && layout === 'table' && <details className="evidence-list">
         <summary>Review {sources.length} selected excerpts</summary>
         {sources.map((p, i) => <div key={i}>
           <strong>S{i+1} · {p.filename}</strong> {citation(i, true)}
