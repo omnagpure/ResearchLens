@@ -101,7 +101,7 @@ export function Reader({ doc, target, expanded, onNavigate }: {
         <div className="pager">
           <button disabled={!current} onClick={() => go(current - 1)} aria-label="Previous readable page"><Icon name="left"/></button>
           <select aria-label="PDF page" value={current} onChange={e => go(Number(e.target.value))}>
-            {doc.readable.map((p, i) => <option key={p.page} value={i}>Page {p.page}</option>)}
+            {doc.readable.map((p, i) => <option key={p.page} value={i}>Page {p.page}{p.ocr && ' · OCR'}</option>)}
           </select>
           <button disabled={current === doc.readable.length - 1} onClick={() => go(current + 1)} aria-label="Next readable page"><Icon name="right"/></button>
         </div>
@@ -114,6 +114,7 @@ export function Reader({ doc, target, expanded, onNavigate }: {
         </div>
       </div>
     </div>
+    {page.ocr && <small className="ocr-note">OCR text may contain errors. Check quotes and numbers against the scan.</small>}
     <div className="panes">
       <Original key={'preview-' + page.page} doc={doc} passage={passage}
         zoom={zoom} target={target} highlight={highlight} expanded={expanded} />

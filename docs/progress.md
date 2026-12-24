@@ -77,3 +77,13 @@ Headless Edge checked the upload page from 320 to 1440 pixels wide. At 390 × 84
 ### Phase 6.5 follow-up · Header and dark theme
 
 The header now provides guide access from both the library and workspace. Dark mode uses charcoal surfaces and blue accents, including the upload artwork. Thin dividers and underlined tabs replace rounded panels. All 9 Vitest and 11 Playwright tests passed, including keyboard focus after closing the guide, header visibility at 320–1440 pixels and reduced-motion theme switching. TypeScript and Vite passed with a 790 kB bundle warning.
+
+## Phase 6.6 · Scanned PDF support
+
+Selective English OCR runs on the FastAPI host. The local app streamed four progress records for a synthetic four-page file, kept the first page native and recognized the remaining three scans. In a separate single run, an image-only copy of BERT page 5 yielded five passages with highlights in 1.11 seconds. BooksCorpus, 800M, English Wikipedia and 2,500M were present. This one-page check does not measure overall accuracy or typical latency.
+
+Tests initially found clipping and misplaced highlights at 90 and 270 degrees. Flattening the rotation of the temporary page before OCR fixed the synthetic fixtures at 0, 90, 180 and 270 degrees. Additional checks covered a native footer, failure isolation, cancellation between pages, chunked transport and interrupted uploads.
+
+Headless Edge used real OCR and a simulated Gemini answer to cite 240 volunteers on a scanned page, opened its highlight, restored the PDF without another upload and compared a scanned 80 F1 score with a native 86 F1 score. The three public text PDFs still yielded 200 passages with BM25 finding 9 of 11 labelled pages in the top five. Offline answer and comparison demos passed.
+
+All 59 Pytest, 11 Vitest and 12 Playwright tests passed. Ruff lint and format checks, TypeScript and Vite passed. The existing Starlette and local Qdrant warnings remain. Vite reported a 792 kB main bundle. Live Gemini, deployment resource limits and broader recognition accuracy were not tested.

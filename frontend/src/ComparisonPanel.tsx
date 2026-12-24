@@ -51,10 +51,10 @@ export function ComparisonPanel({ initial, question, docs, numberOf, open }: Pro
 
   function citation(index: number, full = false) {
     const p = sources[index]
-    const name = 'PDF ' + numberOf(p.documentId) + ' · ' + p.filename + ' · page ' + p.page
+    const name = 'PDF ' + numberOf(p.documentId) + ' · ' + p.filename + ' · page ' + p.page + (p.ocr ? ' · OCR' : '')
     return <button key={index} className="cite" onClick={() => open(p)} title={name}
       aria-label={'Open ' + name + ', excerpt ' + (index + 1)}>
-      {full && 'PDF ' + numberOf(p.documentId) + ' · '}p. {p.page}<Icon name="external" size={12}/>
+      {full && 'PDF ' + numberOf(p.documentId) + ' · '}p. {p.page}{p.ocr && ' · OCR'}<Icon name="external" size={12}/>
     </button>
   }
 
@@ -66,6 +66,7 @@ export function ComparisonPanel({ initial, question, docs, numberOf, open }: Pro
     <p className="summary" role="status">{!coverage
       ? 'No supported values found. Try naming the dataset, split and metric in your question.'
       : 'Open a page link to check the source. Missing values lack supporting evidence.'}</p>
+    {sources.some(p => p.ocr) && <p className="ocr-note">This comparison includes OCR. Check scores against the original scans.</p>}
     <div className="matrix" role="region" aria-label="Comparison table" tabIndex={0}>
       <table>
         <thead><tr>

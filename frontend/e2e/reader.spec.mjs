@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fixture } from '../tests/fixture.mjs'
@@ -337,4 +338,46 @@ test('reader expansion, highlighting, and returning to a search', async ({ page 
   await page.getByRole('button', { name: 'Expand reader' }).click()
   await page.getByRole('button', { name: 'Restore workspace' }).click()
   await expect(page.locator('.search li button')).toBeVisible()
+})
+
+test('OCR reads the scanned page, links a verified quote and restores without reprocessing', async ({ page }) => {
+  const buffer = execFileSync('uv', ['run', '--frozen', 'python', 'tests/scan_fixture.py'], {
+    cwd: resolve('../backend'),
+  })
+  let uploads = 0
+  page.on('request', req => { if (req.url().endsWith('/api/extract')) uploads++ })
+  await page.goto('/')
+  await page.getByLabel('PDF files').setInputFiles({ name: 'survey.pdf', mimeType: 'application/pdf', buffer })
+  await expect(page.locator('aside .ocr-note')).toContainText('OCR · 1 page')
+  await expect(page.locator('.reader .ocr-note')).toHaveCount(0)
+  const query = page.getByRole('searchbox')
+  await query.fill('How many volunteers did the survey include?')
+  await query.press('Enter')
+  await expect(page.locator('.search li').first()).toContainText('OCR · p. 2')
+  await page.getByRole('button', { name: 'Ask Gemini Flash' }).click()
+  await expect(page.locator('blockquote')).toContainText('240 volunteers')
+  await page.getByRole('button', { name: /survey.pdf · page 2 · OCR/ }).click()
+  await expect(page.getByLabel('Original PDF page 2')).toBeVisible()
+  await expect(page.locator('.reader .ocr-note')).toBeVisible()
+  await expect(page.locator('.paper i').first()).toBeInViewport()
+  if (process.env.RESEARCHLENS_SCREENSHOTS) await page.screenshot({ path: '../tmp/scan-citation.png' })
+  await page.reload()
+  await expect(page.locator('aside .ocr-note')).toContainText('OCR · 1 page')
+  await page.getByRole('button', { name: 'Next readable page' }).click()
+  await expect(page.locator('.passages [aria-pressed=true]')).toContainText('240 volunteers')
+  await expect(page.locator('.reader .ocr-note')).toBeVisible()
+  expect(uploads).toBe(1)
+
+  await page.getByLabel('PDF files').setInputFiles({
+    name: 'benchmark.pdf', mimeType: 'application/pdf',
+    buffer: Buffer.from(await fixture('benchmark.pdf', false, 'Beta achieved 86 F1 on the Atlas test split.').arrayBuffer()),
+  })
+  await expect(page.getByText('Files (2/5)')).toBeVisible()
+  await page.getByRole('button', { name: 'Compare papers' }).click()
+  await query.fill('Compare Atlas test F1')
+  await query.press('Enter')
+  await expect(page.locator('.matrix .score')).toContainText(/80.*86/)
+  await expect(page.locator('.comparison .ocr-note')).toBeVisible()
+  await page.locator('.matrix .score').getByRole('button', { name: /page 2 · OCR/ }).click()
+  await expect(page.locator('.passages [aria-pressed=true]')).toContainText('80 F1')
 })

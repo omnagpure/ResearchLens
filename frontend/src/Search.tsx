@@ -175,7 +175,7 @@ export function Search({ docs, excluded, open }: Props) {
               <ol>{hits.map(({ passage: p, score }, i) =>
                 <li key={p.documentId + '/' + p.page + '/' + p.startOffset}>
                   <button onClick={() => open(p)}>
-                    <strong><b>{i + 1}</b>{p.filename}<small>p. {p.page}</small><Icon name="external" size={15}/></strong>
+                    <strong><b>{i + 1}</b>{p.filename}<small>{p.ocr && 'OCR · '}p. {p.page}</small><Icon name="external" size={15}/></strong>
                     <Snippet question={question} text={p.text}/>
                     <small>PDF {numberOf(p.documentId)} · {modes[mode]} {score.toFixed(4)}</small>
                   </button>

@@ -9,6 +9,7 @@ dependencies = [
     "httpx>=0.28,<1",
     "qdrant-client>=1.15,<2",
     "pydantic-settings>=2.8,<3",
+    "tessdata-fast-eng==1.0.0",
 ]
 
 [dependency-groups]

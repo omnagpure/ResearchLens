@@ -58,12 +58,12 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
       {pending ? <Button variant="outline" onClick={() => active.current?.abort()}>Cancel answer</Button>
         : <Button onClick={ask}>Ask Gemini Flash</Button>}
     </div>
-    <p>Gemini receives your question and up to {sources.length} {sources.length === 1 ? 'excerpt' : 'excerpts'} to Gemini.
+    <p>Gemini receives your question and up to {sources.length} {sources.length === 1 ? 'excerpt' : 'excerpts'}.
       Use public, non-sensitive material only.</p>
     <details>
       <summary>Preview the evidence</summary>
       <p>{question}</p>
-      {sources.map((p, i) => <p key={i}><strong>S{i+1} · PDF {numberOf(p.documentId)} · p. {p.page}</strong> {p.text}</p>)}
+      {sources.map((p, i) => <p key={i}><strong>S{i+1} · PDF {numberOf(p.documentId)} · p. {p.page}{p.ocr && ' · OCR'}</strong> {p.text}</p>)}
     </details>
     <div role="status">
       {pending && <p>Checking the selected evidence…</p>}
@@ -74,7 +74,7 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
         return <blockquote key={i}>
           <p>“{quote}”</p>
           <button className="link" onClick={() => open(p)}>
-            <Icon name="papers" size={15}/>PDF {numberOf(p.documentId)} · {p.filename} · page {p.page}<Icon name="external" size={14}/>
+            <Icon name="papers" size={15}/>PDF {numberOf(p.documentId)} · {p.filename} · page {p.page}{p.ocr && ' · OCR'}<Icon name="external" size={14}/>
           </button>
         </blockquote>
       })}

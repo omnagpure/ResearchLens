@@ -339,6 +339,8 @@ progress { display: block; width: 100%; height: 8px; margin: 8px 0 }
 }
 
 /* Evidence */
+.reader > .ocr-note, .comparison .ocr-note { display: block; color: var(--ochre); background: var(--warm); padding: 8px 14px; font-size: 13px }
+aside li > .ocr-note { color: var(--ochre) }
 .tools { padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px }
 .tools strong span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
 .tools .bar { margin-top: 9px; flex-wrap: wrap }

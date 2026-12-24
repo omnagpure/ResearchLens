@@ -18,17 +18,21 @@ function Status({ item }: { item: Entry }) {
   if (item.error) return <span className="warning">{item.error}</span>
   if (item.result) {
     const { pages, readable, warnings } = item.result
+    const scans = readable.filter(page => page.ocr).length
     const count = readable.reduce((sum, p) => sum + p.passages.length, 0)
     return <>
       <span>{readable.length < pages && readable.length + ' of '}{pages} {pages === 1 ? 'page' : 'pages'} · {count} {count === 1 ? 'passage' : 'passages'}</span>
+      {scans > 0 && <span className="ocr-note">OCR · {scans} {scans === 1 ? 'page' : 'pages'} · Check numbers against the scan.</span>}
       {!!warnings.length && <details className="warning">
         <summary>{warnings.length} warnings</summary>
         {warnings.map(w => <p key={w}>{w}</p>)}
       </details>}
     </>
   }
-  return <span>{item.total ? 'Extracting ' + item.total + ' pages' : 'Waiting to read…'}
-    <progress max={item.total || 1} value={undefined} aria-label={item.filename} />
+  return <span>{item.total
+    ? (item.ocr ? 'Reading scan with OCR' : 'Reading PDF') + ' · Page ' + (item.done + 1) + ' of ' + item.total
+    : 'Waiting to read…'}
+    <progress max={item.total || 1} value={item.total ? item.done : undefined} aria-label={item.filename} />
   </span>
 }
 

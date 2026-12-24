@@ -89,3 +89,38 @@ test('cloud deletion can retry after local files are removed', async () => {
   await cleanupCloud()
   assert.equal(fetch.mock.calls.length, 2)
 })
+
+test('stream progress and OCR provenance survive chunk boundaries and storage', async t => {
+  const text = 'A survey of 240 volunteers.'
+  const result = { pages: 1, warnings: [], characters: text.length, readable: [{
+    page: 1, ocr: true, text, passages: [{ page: 1, text, startOffset: 0, endOffset: text.length, regions: [] }]
+  }] }
+  const lines = JSON.stringify({ page: 1, pages: 1, ocr: true }) + '\n' + JSON.stringify({ result }) + '\n'
+  const stream = new ReadableStream({
+    start(controller) {
+      for (let i = 0; i < lines.length; i += 11)
+        controller.enqueue(new TextEncoder().encode(lines.slice(i, i + 11)))
+      controller.close()
+    },
+  })
+  fetch.mockResolvedValueOnce(new Response(stream, { headers: { 'Content-Type': 'application/x-ndjson' } }))
+  const events = []
+  const [doc] = await ingest([fixture('survey.pdf', true)], [], e => events.push(e))
+  t.onTestFinished(() => doc.close())
+  assert.equal(events[2].ocr, true)
+  assert.equal(events[2].total, 1)
+  assert.equal(events[2].done, 0)
+  assert.equal(doc.readable[0].passages[0].ocr, true)
+  assert.equal((await savedFiles())[0].extraction.readable[0].ocr, true)
+})
+
+test('interrupted OCR does not save partial text', async () => {
+  fetch.mockResolvedValueOnce(new Response('{"page":1,"pages":1,"ocr":true}\n', {
+    headers: { 'Content-Type': 'application/x-ndjson' }
+  }))
+  const events = []
+  const docs = await ingest([fixture('partial.pdf', true)], [], e => events.push(e))
+  assert.match(events.at(-1).error, /interrupted/)
+  assert.equal(docs.length, 0)
+  assert.equal((await savedFiles()).length, 0)
+})

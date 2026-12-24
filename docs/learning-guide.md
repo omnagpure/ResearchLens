@@ -63,3 +63,13 @@ Try this with the public papers. Exclude the Transformer, search for “How many
 [Reader](../frontend/src/Reader.tsx) reuses the open PDF.js document to draw a small first-page thumbnail. Expanding the desktop reader changes the layout and keeps the conversation mounted. Hiding highlights only affects their opacity. Their positions still guide scrolling, and a new citation restores the overlay.
 
 [Search](../frontend/src/Search.tsx) starts a result preview near a matching word when possible. It marks literal question terms in the visible text. These marks help readers scan results. The original passage still goes to the reader and the existing verification steps still apply to every generated citation.
+
+## Phase 6.6 · Selective OCR
+
+[Ingestion](../backend/app/ingestion.py) starts with native PDF words. On pages with no words, an image covering at least 1% of the page triggers OCR. A page with 1–11 native words needs an image covering at least half the page. This catches scans with an added page number or short footer. With 12 or more native words, extraction uses those words directly. These thresholds are heuristics.
+
+The API flattens display rotation on the temporary copy before [PyMuPDF OCR](https://pymupdf.readthedocs.io/en/latest/ocr/index.html). Rendering targets 200 dpi and caps the longest side at 2,600 pixels. Full OCR reads an image-only page. Partial OCR preserves native text while recognizing the remaining content. The resulting words use the same passage offsets and normalized line regions as native words. The browser labels evidence at page granularity. Verifying a quote against OCR output cannot establish that the engine read every character correctly.
+
+The browser requests newline-delimited JSON from `POST /api/extract`. The server sends the page number, total and OCR flag before processing each page. It returns the complete extraction or an error in the last record. Existing JSON clients still receive the original single response. One worker owns PDF operations. A disconnect stops further pages and schedules cleanup behind any running OCR call.
+
+[The upload client](../frontend/src/ingest.ts) stores the finished extraction in IndexedDB. OCR flags travel with passages in the browser. Answer, comparison and vector requests retain their existing field selections. The [synthetic scan fixture](../backend/tests/scan_fixture.py) rasterizes printed English text before testing recognition. No source PDFs are checked in.

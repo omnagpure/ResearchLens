@@ -2,7 +2,7 @@
 
 **Goal** — Help readers ask questions about their own PDFs, compare findings across documents and verify each claim against the original page.
 
-**Status** — [Python migration through Phase 6](docs/progress.md). The hosting budget is ₹0. See the [stack and data handling plan](docs/phase-1.md).
+**Status** — [Python migration through Phase 6 with selective OCR](docs/progress.md). The hosting budget is ₹0. See the [stack and data handling plan](docs/phase-1.md).
 
 ## How it works
 
@@ -67,6 +67,14 @@ The answer should list each paper’s dataset, evaluation split, metric and resu
 - Keep the interface responsive during indexing. Show progress, cancellation, recovery options and verified answers as they become available.
 
 **Demo** — Upload, filter, ask, compare and inspect evidence on desktop and mobile.
+
+### Phase 6.6 — Scanned PDFs
+
+- Apply English OCR to likely scans and reuse native text on ordinary pages.
+- Keep citations linked to the original page, mark OCR evidence and show extraction progress.
+- Preserve completed files on cancellation and restore saved text from IndexedDB.
+
+**Demo** — Search an image-only page in a mixed PDF, inspect a highlighted quote, reload and compare a scanned score with a second paper.
 
 ### Phase 7 — Testing and performance
 

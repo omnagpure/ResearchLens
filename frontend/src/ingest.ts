@@ -21,6 +21,7 @@ export type DocumentData = Usage & {
 export type Entry = {
   documentId: string
   filename: string
+  ocr?: boolean
   done: number
   total: number
   error?: string
@@ -29,8 +30,37 @@ export type Entry = {
 
 class FileProblem extends Error {}
 const encrypted = 'Encrypted PDF. Unlock it and export an unencrypted copy before uploading.'
-const noText = 'No selectable text. If this is a scan, run OCR and upload a searchable PDF.'
-const textLimit = 'This file would exceed 1,000,000 extracted characters. Remove a document or split this PDF.'
+const streamType = 'application/x-ndjson'
+
+// Progress lines precede one final extraction. Keep the large result in pieces
+// until its newline arrives, including when the network splits a UTF-8 character.
+async function readExtraction(response: Response, total: number,
+  progress: (done: number, ocr: boolean) => void): Promise<Extraction> {
+  if (!response.headers.get('content-type')?.startsWith(streamType)) return response.json()
+  if (!response.body) throw new FileProblem('Empty extraction response.')
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  const parts: string[] = []
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) throw new FileProblem('Extraction interrupted. Try uploading the file again.')
+      const lines = value.split('\n')
+      for (const line of lines.slice(0, -1)) {
+        parts.push(line)
+        const item = JSON.parse(parts.join(''))
+        parts.length = 0
+        if (item.error) throw new FileProblem(item.error)
+        if (item.result) return item.result
+        if (!Number.isInteger(item.page) || item.page < 1 || item.page > total || item.pages !== total)
+          throw new FileProblem('Invalid page progress from the extraction service.')
+        progress(item.page - 1, item.ocr === true)
+      }
+      parts.push(lines.at(-1)!)
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+}
 
 export function validateFile(file: File, current: Usage[]) {
   if (!/\.pdf$/i.test(file.name)) throw new FileProblem('Choose a file with the .pdf extension.')
@@ -71,9 +101,10 @@ async function openFile(file: File, entry: Entry, current: Usage[], publish: (en
     else {
       try {
         const response = await checked(await fetch(api('extract'), {
-          method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file, signal
+          method: 'POST', headers: { 'Content-Type': 'application/pdf', Accept: streamType }, body: file, signal
         }))
-        extraction = await response.json()
+        extraction = await readExtraction(response, pdf.numPages, (done, ocr) =>
+          publish({ ...entry, done, total: pdf.numPages, ocr }))
       } catch (error) {
         throw new FileProblem(error instanceof TypeError ? 'Start the FastAPI service to extract PDFs.' :
           (error as Error).message)
@@ -85,7 +116,7 @@ async function openFile(file: File, entry: Entry, current: Usage[], publish: (en
       throw new FileProblem('This file would exceed 1,000,000 extracted characters.')
     const { documentId, filename } = entry
     const readable = extraction.readable.map(page => ({
-      ...page, passages: page.passages.map(p => ({ ...p, documentId, filename }))
+      ...page, passages: page.passages.map(p => ({ ...p, documentId, filename, ocr: page.ocr }))
     }))
     const warnings = [...extraction.warnings]
     if (!stored) {

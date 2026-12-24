@@ -7,8 +7,8 @@ export type Excerpt = {
   text: string
   regions: Region[]
 }
-export type Passage = Excerpt & { documentId: string; filename: string }
-export type Page<T> = { page: number; text: string; passages: T[] }
+export type Passage = Excerpt & { ocr?: boolean; documentId: string; filename: string }
+export type Page<T> = { ocr?: boolean; page: number; text: string; passages: T[] }
 export type Extraction = {
   pages: number
   characters: number

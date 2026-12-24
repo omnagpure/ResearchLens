@@ -34,9 +34,9 @@ export function Welcome({ browse, privacy, onGuide }: {
       <section className="drop">
         <PaperArt/>
         <h2>Drop your PDFs here</h2>
-        <p>Up to 5 text-based PDFs · 10 MiB and 100 pages each</p>
+        <p>Text PDFs and printed English scans · Automatic OCR</p>
         {browse}
-        <small>30 MiB and 250 pages total</small>
+        <small>Up to 5 PDFs · 10 MiB and 100 pages each<br/>30 MiB and 250 pages total</small>
       </section>
       <div className="features" role="group" aria-label="Quick guides">
         {guides.map(({ title, icon, hint }, i) => <button key={title} aria-haspopup="dialog"

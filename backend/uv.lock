@@ -510,6 +510,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "pymupdf" },
     { name = "qdrant-client" },
+    { name = "tessdata-fast-eng" },
     { name = "uvicorn" },
 ]
 
@@ -526,6 +527,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.8,<3" },
     { name = "pymupdf", specifier = ">=1.26,<2" },
     { name = "qdrant-client", specifier = ">=1.15,<2" },
+    { name = "tessdata-fast-eng", specifier = "==1.0.0" },
     { name = "uvicorn", specifier = ">=0.34,<1" },
 ]
 
@@ -571,6 +573,27 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/91/87/250059077b15ef8892c054aa12a5cf4c7dc9e546c5d91bc07ccfb04c6e56/starlette-1.11.2.tar.gz", hash = "sha256:1b1fea89bb142be4c71d5f5570ad4f113a418c5909c5bb351a69a041a4cd89dc", size = 2752172, upload-time = "2026-12-19T14:19:32.972Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/4f/c5/fe416a5a1e7666ad242bfe3fc875a3e0bc41636d0dbe55392ea6cabdda36/starlette-1.11.2-py3-none-any.whl", hash = "sha256:90b90d0111f9dee1411d613b4a57efb31e6cd8c3f506efddd5f7b15dd32e1aa1", size = 81601, upload-time = "2026-12-19T14:19:31.431Z" },
+]
+
+[[package]]
+name = "tessdata"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d1/6f/4e0f1abe1598e40f5fe99c71d84869cceecd59807cdcf83865f3e7f19c65/tessdata-1.0.0.tar.gz", hash = "sha256:4e289281e2b01ea7561e53400084210cec17d2a19d2d28a4542977af3e5c6fbe", size = 6414, upload-time = "2023-10-20T21:23:06.093Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a0/ab/491728fd0db79545a3f7955202b3fa09381c50a20094fb2a0e91b68dac2e/tessdata-1.0.0-py2.py3-none-any.whl", hash = "sha256:801e828d211c71380e26128db8e66fbd649ef0b0cb96f2403fbafe6c8c448ee6", size = 4314921, upload-time = "2023-10-20T21:22:36.441Z" },
+]
+
+[[package]]
+name = "tessdata-fast-eng"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "tessdata" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/67/e5/c18f71b89882b1a1aed5efadba172e0f50aafb7be40680bc7e3ce3c9f0f1/tessdata.fast_eng-1.0.0.tar.gz", hash = "sha256:d792e14a1906e52e46f4549f023835336d99cec39d8bc1206201bde8ce4fb22f", size = 5686, upload-time = "2023-10-20T21:23:08.282Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8e/cc/26a6a284a2a5ed2b811468a367a5343e2567a39d548457abc600bedaf74e/tessdata.fast_eng-1.0.0-py3-none-any.whl", hash = "sha256:bb578da6398f3abcef6a40079a0d29976fef003c53fd3de4436765ef1e421d60", size = 1983292, upload-time = "2023-10-20T21:23:03.749Z" },
 ]
 
 [[package]]

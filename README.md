@@ -30,7 +30,15 @@ Run `node scripts/papers.mjs` from the repository root to download the three pub
 
 ## PDF library
 
-Adding a PDF sends its bytes to FastAPI for extraction. The browser saves each PDF and its extracted pages in IndexedDB until you remove it, clear the library or clear site data. Use public, non-sensitive papers. Limits are five files, 10 MiB and 100 pages per file, 30 MiB and 250 pages overall, and a million extracted characters. Scans require OCR.
+Adding a PDF sends its bytes to FastAPI for extraction. The browser saves each PDF and its extracted pages in IndexedDB until you remove it, clear the library or clear site data. Use public, non-sensitive papers. Limits are five files, 10 MiB and 100 pages per file, 30 MiB and 250 pages overall, and a million extracted characters. Printed English scans and PDFs containing both text and scanned pages are supported.
+
+### Scanned PDFs
+
+Upload normally. The API uses PyMuPDF and Tesseract for likely scans. The locked [English language data](https://pypi.org/project/tessdata.fast-eng/) installs with `uv sync --frozen`. OCR runs on the FastAPI machine and uses no Gemini quota. You can still choose cloud search or generation separately.
+
+The library shows the current page and whether OCR is running. **Cancel pending files** stops the upload queue and the server can finish the current page before stopping. Reopening a saved document reuses its extraction. If you added a mixed file before OCR was introduced, remove it and add it again from the original PDF to read previously skipped pages.
+
+Look for **OCR** in results, citations and the viewer. Check quotes and scores against the highlighted scan. Handwriting, low-resolution images, non-English text, complex tables and multi-column reading order may be unreliable. A scan with a substantial existing text layer can bypass OCR. Blank pages are skipped.
 
 For end-to-end tests install Chromium with `npx playwright install chromium` in `frontend` and run `npm run e2e`. To use an installed Edge browser in PowerShell, set `$env:PW_CHANNEL = 'msedge'` first. The tests launch local services on ports 15173 and 18001 with simulated Gemini responses. The public-paper test skips when the three evaluation PDFs are absent.
 
@@ -76,6 +84,6 @@ BERT-Large reports 83.1 on PDF page 7 and RoBERTa reports 89.8 on page 9. RoBERT
 
 **Review with Gemini** optionally sends the question and up to five excerpts to Gemini Flash to fill gaps. The local table stays available if review fails. Semantic and hybrid retrieval use the separate cloud search settings above.
 
-After downloading the papers, run `uv run python -m app.compare_demo` in `backend` to check [Q08](evaluation/questions.json) offline. Adding `--live` sends the public question and excerpts to Gemini and uses API quota.
+After downloading the papers, run `uv run python -X utf8 -m app.compare_demo` in `backend` to check [Q08](evaluation/questions.json) offline. Adding `--live` sends the public question and excerpts to Gemini and uses API quota.
 
 The current build is for local evaluation. Public deployment, authentication and shared rate limits are planned for Phase 8.
