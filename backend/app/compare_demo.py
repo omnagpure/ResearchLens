@@ -18,7 +18,8 @@ async def demo(live=False):
     data = Compare(question=query.question, selected=query.selected, passages=selected)
     print("Compared", len(names), "papers from", len(rows), "passages")
     print("Selected pages", [(names[p.documentId], p.page) for p in selected])
-    assert {p.documentId for p in selected} == set(names)
+    # The Transformer has no matching SQuAD 2.0 excerpt. Its column stays empty.
+    assert {names[p.documentId] for p in selected} == {"B", "R"}
     prompt, allowed = make_prompt(data)
     print(len(answers.compact(prompt).encode()), "prompt bytes", len(allowed), "excerpts")
     result = report(data)

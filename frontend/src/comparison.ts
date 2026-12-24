@@ -2,12 +2,12 @@ import type { Passage } from './passages'
 import { readEvents, type Citation } from './stream'
 
 export const fields = {
-  method: 'Method', dataset: 'Dataset', split: 'Split', metric: 'Metric', score: 'Score',
-  finding: 'Finding', conditions: 'Study design', limitation: 'Limitation',
+  method: 'Method', score: 'Score', metric: 'Metric', dataset: 'Dataset', split: 'Split',
+  finding: 'Finding', conditions: 'Conditions', limitation: 'Limitation',
 } as const
 export const kinds = {
   aligned: 'Matching conditions', different: 'Different settings', incomplete: 'Missing context',
-  design: 'Check the study design', conflict: 'Possible disagreement'
+  design: 'Check the conditions', conflict: 'Possible disagreement'
 }
 type Row = Partial<Record<keyof typeof fields, Citation>>
 type Pair = { left: number; right: number; kind: keyof typeof kinds; note: string; refs: number[] }
@@ -42,7 +42,7 @@ export function validateReport(report: Report, scope: string[], sources: Passage
       if (!Object.hasOwn(fields, key) || !Number.isInteger(cell.index) || p?.documentId !== scope[i] ||
         typeof cell.quote !== 'string' || !cell.quote.trim() ||
         !p.text.replace(/\s+/gu, ' ').includes(cell.quote))
-        throw Error('A citation did not match its paper. Please retry.')
+        throw Error('A citation did not match its document. Please retry.')
     }
   })
   for (const { left, right, kind, note, refs } of report.pairs) {
@@ -53,7 +53,7 @@ export function validateReport(report: Report, scope: string[], sources: Passage
     const expected = new Set(citations.flat())
     if (citations.some(row => !row.length) || refs.length !== expected.size ||
       !refs.every(ref => expected.delete(ref)))
-      throw Error('A comparison could not be traced to both papers.')
+      throw Error('A comparison could not be traced to both documents.')
   }
   return { rows: report.rows, pairs: report.pairs, rejected: report.rejected }
 }

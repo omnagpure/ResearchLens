@@ -38,26 +38,9 @@ export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: num
 }
 
 export function Logo() {
-  return <svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-    <path d="M2 4h15l6 6H8v18H2z"/>
-    <path d="M11 13h6v9h13v6H11z"/>
-    <path d="M20 13h10v6H20z" fill="var(--accent)"/>
-  </svg>
-}
-
-export function PaperArt() {
-  return <svg className="art" viewBox="0 0 110 84" aria-hidden="true" fill="var(--surface)"
-    stroke="currentColor" strokeWidth="1.6" strokeLinejoin="miter">
-    <g transform="rotate(-13 49 55)">
-      <path d="M18 15h45v56H18z" fill="var(--subtle)"/>
-      <path d="M25 25h30m-30 6h27m-27 6h26m-26 6h29" stroke="var(--edge)"/>
-    </g>
-    <g transform="rotate(12 64 60)">
-      <path d="M50 15h43v56H50z" fill="var(--tint)"/>
-      <path d="M57 24h29m-29 6h24m-24 6h29m-29 6h27" stroke="var(--edge)"/>
-    </g>
-    <path d="M31 7h35l13 13v54H31z"/>
-    <path d="M66 7v13h13M40 25h17M40 32h30M40 39h22"/>
-    <path d="M55 66V48m-8 8 8-8 8 8" strokeWidth="2.5" stroke="var(--accent)" fill="none"/>
+  return <svg width="30" height="32" viewBox="0 0 30 32" fill="currentColor" aria-hidden="true">
+    <path d="M1 9 19 1v5L1 14z" fill="var(--stamp)"/>
+    <path d="M1 17 25 6.4v5L1 22zm0 8 28-12.4v5L1 30z"/>
+    <path d="m12 28 17-7.5v5L19 30z"/>
   </svg>
 }

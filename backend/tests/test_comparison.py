@@ -32,6 +32,15 @@ def evidence(*passages, selected=(a, b), query=question):
     return response.json()
 
 
+def test_topic_comparison_does_not_substitute_unrelated_research_passages():
+    result = evidence(
+        passage(a, "Cancellation fees apply after 30 days."),
+        passage(b, "The dataset and results are below."),
+        query="Compare cancellation fees.",
+    )
+    assert [source["documentId"] for source in result["sources"]] == [a]
+
+
 def test_selection_order_coverage_and_missing_values():
     docs = [str(uuid4()) for _ in range(5)]
     passages = [passage(doc, first, i) for doc in reversed(docs) for i in range(1, 7)]

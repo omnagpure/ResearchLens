@@ -48,7 +48,8 @@ function App() {
   const [target, setTarget] = useState<{ passage: Passage }>()
   const [view, setView] = useState<'library' | 'chat' | 'reader'>('chat')
   const [library, setLibrary] = useState(true)
-  const [evidence, setEvidence] = useState(true)
+  // Delay PDF rendering until the first open, then preserve the page and zoom while hidden.
+  const [evidence, setEvidence] = useState<boolean>()
   const [reading, setReading] = useState(false)
   const reader = useRef<HTMLDivElement>(null)
   const help = useRef<HTMLDialogElement>(null)
@@ -137,6 +138,8 @@ function App() {
     if (!id || target?.passage.documentId === id) setTarget(undefined)
     if (!id || active === id) setActive('')
     if (!id || items.length === 1) {
+      setEvidence(undefined)
+      setLibrary(true)
       setReading(false)
       setView('chat')
     }
@@ -160,13 +163,13 @@ function App() {
     <Icon name={items.length ? 'add' : 'upload'}/> {items.length ? 'Add PDFs' : 'Choose PDFs'}
   </Button>
   const themeLabel = 'Use ' + (dark ? 'light' : 'dark') + ' theme'
-  const expandLabel = reading ? 'Restore workspace' : 'Expand reader'
-  const privacy = 'PDFs go to the server for text extraction. This browser saves the files and text.'
+  const expandLabel = reading ? 'Exit full reader' : 'Expand reader'
+  const privacy = 'The server extracts text from your PDFs. Files and text are saved in this browser.'
   return <>
     <header className="bar">
       <div className="identity">
         <div className="brand"><Logo/>ResearchLens</div>
-        <span className="location">{reading ? 'Reader' : items.length ? 'Workspace' : 'Library'}</span>
+        {items.length > 0 && <span className="location">{reading ? 'Reader' : ready.length + (ready.length === 1 ? ' document' : ' documents')}</span>}
       </div>
       <nav aria-label="Tools" className="utilities">
         <button aria-label="Quick guide" title="Quick guide" aria-haspopup="dialog" onClick={() => setGuide(0)}>
@@ -189,7 +192,7 @@ function App() {
       <p className="bar">Focus the question box <kbd>/</kbd></p>
       <p className="bar">Show shortcuts <kbd>?</kbd></p>
       <p className="bar">Submit a question <kbd>Enter</kbd></p>
-      <p className="bar">Leave evidence or close this dialog <kbd>Esc</kbd></p>
+      <p className="bar">Leave the reader or close this dialog <kbd>Esc</kbd></p>
       <p className="bar">Move between controls <kbd>Tab</kbd></p>
     </dialog>
     <main className={dragging ? 'dragging' : ''}
@@ -202,15 +205,15 @@ function App() {
       {notice && <p role="alert">{notice}</p>}
       {restoring ? <p className="placeholder" role="status">Restoring your library…</p> :
         !items.length ? <Welcome browse={browse} privacy={privacy} onGuide={setGuide}/> : <>
-          <nav className="mobile" aria-label="Workspace">
-            <button aria-pressed={view === 'library' || !selected} onClick={() => setView('library')}><Icon name="library"/>Library ({ready.length})</button>
-            <button aria-pressed={view === 'chat' && !!selected} disabled={!selected} onClick={() => setView('chat')}><Icon name="chat"/>Chat</button>
-            <button aria-pressed={view === 'reader' && !!selected} disabled={!selected} onClick={showReader}><Icon name="book"/>Evidence</button>
+          <nav className="mobile" aria-label="Document views">
+            <button aria-pressed={view === 'library' || !selected} onClick={() => setView('library')}><Icon name="library"/>Files ({ready.length})</button>
+            <button aria-pressed={view === 'chat' && !!selected} disabled={!selected} onClick={() => setView('chat')}><Icon name="search"/>Find</button>
+            <button aria-pressed={view === 'reader' && !!selected} disabled={!selected} onClick={showReader}><Icon name="book"/>Reader</button>
           </nav>
           <div className="workspace" data-reading={reading} data-view={selected ? view : 'library'}>
             <aside className={library || !selected ? '' : 'collapsed'} aria-label="Document library">
               <div className="bar heading">
-                <h2><Icon name="library"/>Library</h2>
+                <h2><Icon name="library"/>Documents</h2>
                 {selected && <button className="desktop icon" title="Collapse library" aria-label="Collapse library" onClick={() => { setLibrary(false); focusSearch() }}><Icon name="panel"/></button>}
               </div>
               <div className="libraryBody">
@@ -229,7 +232,7 @@ function App() {
                           else next.add(item.documentId)
                           return next
                         })}/>}
-                      <button className="filename" title={item.filename} disabled={!item.result} aria-pressed={selected?.documentId === item.documentId}
+                      <button className="filename" title={item.filename} disabled={!item.result} aria-pressed={!!evidence && selected?.documentId === item.documentId}
                         onClick={() => {
                           if (active !== item.documentId) setTarget(undefined)
                           setActive(item.documentId)
@@ -244,7 +247,7 @@ function App() {
                     <Status item={item}/>
                   </li>)}
                 </ul>
-                <small>Check papers to include them in search. Changing the selection clears the conversation.</small>
+                <small>Search includes checked files. Changing your selection clears recent questions.</small>
               </div>
               <footer>
                 <div className="bar">{(bytes / 1048576).toFixed(1)} / 30 MiB <span>{pages} / 250 pages</span></div>
@@ -260,23 +263,23 @@ function App() {
                       setLibrary(true)
                       requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('aside .heading button')?.focus())
                     }}><Icon name="panel"/></button>}
-                    <h2><Icon name="chat"/>Conversation</h2>
+                    <h2><Icon name="search"/>Search &amp; compare</h2>
                   </div>
-                  {!evidence && <button className="desktop link" onClick={showReader}><Icon name="book"/>Evidence</button>}
+                  {!evidence && <button className="desktop link" onClick={showReader}><Icon name="book"/>Open reader</button>}
                 </div>
                 <Search key={JSON.stringify([ready.map(d => d.documentId), [...excluded]])}
                   docs={ready} excluded={excluded} open={open} />
               </div>
-              <div ref={reader} className={'evidence' + (evidence ? '' : ' collapsed')} tabIndex={-1} role="region" aria-label="Evidence">
+              <div ref={reader} className={'evidence' + (evidence ? '' : ' collapsed')} tabIndex={-1} role="region" aria-label="PDF reader">
                 <div className="bar heading">
-                  <h2><Icon name="book"/>Evidence</h2>
+                  <h2><Icon name="book"/>Reader</h2>
                   <div className="row">
                     <button className="desktop icon" title={expandLabel} aria-label={expandLabel} aria-pressed={reading}
                       onClick={() => setReading(!reading)}><Icon name={reading ? 'shrink' : 'expand'}/></button>
-                    <button className="desktop icon" title="Hide evidence" aria-label="Hide evidence" onClick={() => { setEvidence(false); focusSearch() }}><Icon name="close"/></button>
+                    <button className="desktop icon" title="Close reader" aria-label="Close reader" onClick={() => { setEvidence(false); focusSearch() }}><Icon name="close"/></button>
                   </div>
                 </div>
-                <Reader key={selected.documentId} doc={selected} expanded={reading} target={target} onNavigate={() => setTarget(undefined)} />
+                {evidence !== undefined && <Reader key={selected.documentId} doc={selected} expanded={reading} target={target} onNavigate={() => setTarget(undefined)} />}
               </div>
             </> : <section className="placeholder desktop">{busy ? 'Reading your files…' : 'Add a readable PDF to inspect its passages.'}</section>}
           </div>

@@ -1,6 +1,6 @@
 # ResearchLens
 
-ResearchLens helps readers compare research papers and check answers against the original PDF pages. The migration to Python covers Phases 1–6. The previous implementation is preserved at `phase4-before-python`.
+ResearchLens helps readers search and compare PDFs, from manuals and agreements to reports and research papers. Each citation opens the original page. The migration to Python covers Phases 1–6. The previous implementation is preserved at `phase4-before-python`.
 
 ## Run locally
 
@@ -30,7 +30,7 @@ Run `node scripts/papers.mjs` from the repository root to download the three pub
 
 ## PDF library
 
-Adding a PDF sends its bytes to FastAPI for extraction. The browser saves each PDF and its extracted pages in IndexedDB until you remove it, clear the library or clear site data. Use public, non-sensitive papers. Limits are five files, 10 MiB and 100 pages per file, 30 MiB and 250 pages overall, and a million extracted characters. Printed English scans and PDFs containing both text and scanned pages are supported.
+Adding a PDF sends its bytes to FastAPI for extraction. The browser saves each PDF and its extracted pages in IndexedDB until you remove it, clear the library or clear site data. Use public, non-sensitive documents. Limits are five files, 10 MiB and 100 pages per file, 30 MiB and 250 pages overall, and a million extracted characters. Printed English scans and PDFs containing both text and scanned pages are supported.
 
 ### Scanned PDFs
 
@@ -42,23 +42,23 @@ Look for **OCR** in results, citations and the viewer. Check quotes and scores a
 
 For end-to-end tests install Chromium with `npx playwright install chromium` in `frontend` and run `npm run e2e`. To use an installed Edge browser in PowerShell, set `$env:PW_CHANNEL = 'msedge'` first. The tests launch local services on ports 15173 and 18001 with simulated Gemini responses. The public-paper test skips when the three evaluation PDFs are absent.
 
-## Workspace
+## Your documents
 
-From the upload screen, choose **Find passages**, **Compare papers** or **Check citations** for a short guide. Drop your PDFs into the window or choose them from your device.
+From the upload screen, choose **Find passages**, **Compare documents** or **Check citations** for a short guide. Drop your PDFs into the window or choose them from your device.
 
-On desktop, collapse **Library** or hide **Evidence** for more room. On smaller screens, switch between **Library**, **Chat** and **Evidence**. Check a file to include it in searches. Click its name to read it without changing the selection. Open a citation to jump to the highlighted passage. Use the percentage button to return to page width.
+On desktop, use **Open reader** to view a PDF alongside search results. On smaller screens, switch between **Files**, **Find** and **Reader**. Check a file to include it in searches. Click its name to read it without changing the selection. Open a citation to jump to the highlighted passage. Use the percentage button to return to page width.
 
 On desktop, **Expand reader** puts the original PDF beside its extracted passages. Press `Esc` to return to the conversation. Toggle **Highlight passage** to view the original without colored overlays. Opening a citation turns highlighting back on.
 
-The conversation keeps up to ten searches or comparisons in memory. Expand an earlier question to see its evidence. Each question runs independently. Changing the paper selection, reloading or choosing **New chat** clears the conversation. The browser retains saved PDFs and the chosen theme.
+The conversation keeps up to ten searches or comparisons in memory. Expand an earlier question to see its evidence. Each question runs independently. Changing the document selection, reloading or choosing **Clear history** clears the conversation. The browser retains saved PDFs and the chosen theme.
 
-Use `/` outside an input to focus the question box, `Enter` to submit, `Esc` to return from evidence and `?` for shortcuts. If a search stalls, select **Cancel** to keep the question, then **Retry** or switch to **BM25**.
+Use `/` outside an input to focus the question box, `Enter` to submit, `Esc` to return from evidence and `?` for shortcuts. If a search stalls, select **Cancel** to keep the question, then **Retry** or switch to **Keyword** (BM25).
 
 ## Search
 
 BM25 works with no keys. To enable remote semantic and hybrid search, copy `backend/.env.example` to `backend/.env` and set `GEMINI_API_KEY`, `QDRANT_URL` (HTTPS cluster URL) and `QDRANT_API_KEY`. Restart FastAPI. Use only free quotas. Keep credentials out of Vite and Git.
 
-Search with Gemini sends selected, uncached passages and the question to the [Gemini embedding API](https://ai.google.dev/gemini-api/docs/embeddings). Qdrant stores vectors and opaque IDs in `researchlens_gemini2_768_v1`. Removing a paper queues vector deletion, with retry on reload. Clearing site data directly cannot delete remote vectors.
+Search with Gemini sends selected, uncached passages and the question to the [Gemini embedding API](https://ai.google.dev/gemini-api/docs/embeddings). Qdrant stores vectors and opaque IDs in `researchlens_gemini2_768_v1`. Removing a document queues vector deletion, with retry on reload. Clearing site data directly cannot delete remote vectors.
 
 Large libraries can take several minutes to index. FastAPI sends up to 64 texts per batch and budgets 80 texts across a rolling 62-second window by default. Questions and retry attempts count too. Set `GEMINI_EMBEDDING_TEXTS_PER_MINUTE` in `backend/.env` to lower this budget for your project, then restart the API. The budget applies to one server process. Other clients using the same quota can still trigger rate limits. Cancel and retry with the same library to reuse completed batches.
 
@@ -74,9 +74,13 @@ For answers and comparison reviews, the server makes up to three attempts on tim
 
 From `backend`, run `uv run python -m app.demo` for the offline public-paper check. It uses fixed sentence selections. The optional `uv run python -m app.demo --live` sends the two public questions and their retrieved excerpts to Gemini and uses API quota. Expect the BERT corpus sizes on PDF page 5 and a refusal to rank the papers on MMLU.
 
-## Compare papers
+## Compare documents
 
-1. Select two to five PDFs, choose **Compare papers** and keep **BM25** for a local comparison without API keys. For PDFs saved before Phase 5, remove and re-add them from your original files to extract table positions.
+Select at least two PDFs, choose **Compare** and enter a shared topic such as “Compare the cancellation fees.” Choose **Build comparison** to read the excerpts side by side. Open a page link to check the full text. The table shows structured metrics when available.
+
+### Compare papers
+
+1. Select two to five PDFs, choose **Compare** and keep **Keyword** for a local comparison without API keys. For PDFs saved before Phase 5, remove and re-add them from your original files to extract table positions.
 2. Name the dataset, split, metric and models. With the three public papers, try “Compare SQuAD 2.0 test F1 for BERT-Large and RoBERTa” and choose **Build comparison**.
 3. Follow a page link to check a value or inspect the excerpts below the table. **Missing** means the selected excerpts did not establish that value. A new question collapses the previous comparison. Changing the selected papers clears it.
 

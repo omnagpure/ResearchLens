@@ -1,25 +1,25 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Icon, PaperArt } from './Icons'
-import { Landscape } from './Landscape'
+import { Icon } from './Icons'
+import { Folder } from './Folder'
 
 const guides = [
   {
-    title: 'Find passages', icon: 'search', hint: 'Search across papers',
-    text: 'Choose the papers to include, enter a question and select Search. BM25 finds matching words without calling an AI provider. Open any result to read it in context.',
-    example: 'What data did the authors use for training?',
-    note: 'Semantic and Hybrid send the question and unindexed text to Gemini. Qdrant Cloud stores the vectors and document IDs.',
+    title: 'Find passages', icon: 'search', hint: 'Locate a clause in a contract',
+    text: 'Choose your documents and enter a question or phrase. Keyword search (BM25) finds the words you type. Select a result to read the original page.',
+    example: 'When does the contract expire?',
+    note: 'Semantic and Hybrid send the question and unindexed text to Gemini. Qdrant Cloud stores vectors and document IDs. Use public, non-sensitive documents only.',
   },
   {
-    title: 'Compare papers', icon: 'compare', hint: 'See results side by side',
-    text: 'Select at least two papers and choose Compare papers. Name the models, dataset, split and metric. Build comparison puts each paper in its own column.',
-    example: 'Compare SQuAD 2.0 test F1 for BERT-Large and RoBERTa.',
-    note: 'Missing means the selected excerpts did not establish a value. Check the study design before interpreting a difference.',
+    title: 'Compare documents', icon: 'compare', hint: 'Check two versions side by side',
+    text: 'Select two or more PDFs, choose Compare and enter a topic they share. Check the excerpts in each column and follow the page links for context.',
+    example: 'Compare the cancellation fees.',
+    note: 'A missing match means the search did not find that detail. Try a term used in the documents.',
   },
   {
-    title: 'Check citations', icon: 'quote', hint: 'Jump to the source',
-    text: 'Select a result or page link to open the highlighted passage. Use the page controls to read around it, or expand the viewer for a closer look.',
-    example: 'Which limitations did the researchers report?',
-    note: 'Ask Gemini Flash sends your question and selected excerpts for a cited answer. Use only public, non-sensitive papers.',
+    title: 'Check citations', icon: 'quote', hint: 'Trace an answer to its source',
+    text: 'After searching, choose Ask Gemini Flash for an answer with page links. Select a citation to see the passage in the original PDF.',
+    example: 'What does the warranty cover?',
+    note: 'Gemini receives your question and selected excerpts. Use public, non-sensitive documents only.',
   },
 ] as const
 
@@ -28,22 +28,25 @@ export function Welcome({ browse, privacy, onGuide }: {
 }) {
   return <div className="welcome">
     <div className="intro">
-      <Landscape/>
-      <h1>Your papers, <em>in focus.</em></h1>
-      <p>Ask questions, compare findings and trace answers to the original page.</p>
-      <section className="drop">
-        <PaperArt/>
-        <h2>Drop your PDFs here</h2>
-        <p>Text PDFs and printed English scans · Automatic OCR</p>
-        {browse}
-        <small>Up to 5 PDFs · 10 MiB and 100 pages each<br/>30 MiB and 250 pages total</small>
+      <section className="intro-content">
+        <h1>Find answers in<br/>your documents.</h1>
+        <p>Search across PDFs, compare details and open the original page behind each answer.</p>
+        <div className="drop">
+          {browse}
+          <span>or drop PDFs here</span>
+        </div>
+        <div className="limits">
+          <small>Up to 5 PDFs · 10 MiB and 100 pages each</small>
+          <small>30 MiB and 250 pages total · OCR for English scans</small>
+        </div>
       </section>
+      <Folder/>
       <div className="features" role="group" aria-label="Quick guides">
         {guides.map(({ title, icon, hint }, i) => <button key={title} aria-haspopup="dialog"
           onClick={() => onGuide(i)}>
           <span className="symbol"><Icon name={icon} size={21}/></span>
           <strong>{title}</strong><small>{hint}</small>
-          <Icon name="right" size={15}/>
+          <Icon name="external" size={16}/>
         </button>)}
       </div>
       <small className="privacy"><Icon name="laptop" size={16}/>{privacy}</small>

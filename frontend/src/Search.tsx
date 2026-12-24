@@ -1,4 +1,4 @@
-import { Icon, Logo } from './Icons'
+import { Icon } from './Icons'
 import { AnswerPanel } from './AnswerPanel'
 import { ComparisonPanel } from './ComparisonPanel'
 import { evidence, resolveSources, validateReport, type Comparison } from './comparison'
@@ -12,7 +12,7 @@ import { markIndexed } from './library'
 type Props = { docs: DocumentData[]; excluded: Set<string>; open: (p: Passage) => void }
 type Hit = { passage: Passage; score: number }
 type Match = Pick<Passage, 'documentId' | 'page' | 'startOffset'> & { score: number }
-const modes = { keyword: 'BM25', semantic: 'Semantic', hybrid: 'Hybrid' }
+const modes = { keyword: 'Keyword', semantic: 'Semantic', hybrid: 'Hybrid' }
 
 type Turn = {
   id: number
@@ -23,14 +23,20 @@ type Turn = {
 }
 
 const prompts = [
-  ['method', 'What methods did the authors use?'],
-  ['result', 'What were the main results?'],
-  ['flag', 'What limitations did they report?'],
+  ['flag', 'What are the key dates and deadlines?'],
+  ['result', 'Which costs and fees are listed?'],
+  ['papers', 'What are the requirements?'],
+] as const
+
+const comparisons = [
+  ['flag', 'Compare the deadlines.'],
+  ['result', 'How do the fees differ?'],
+  ['papers', 'Compare the cancellation terms.'],
 ] as const
 
 // Show a window around the first matching word. The reader always gets the full passage.
 function Snippet({ question, text }: { question: string; text: string }) {
-  const words = question.match(/[\p{L}\p{N}]{4,}/gu)?.filter(w => !/^(what|when|which|were|does|have|that|with|from|this|authors|papers|their)$/i.test(w))
+  const words = question.match(/[\p{L}\p{N}]{4,}/gu)?.filter(w => !/^(what|when|which|were|does|have|that|with|from|this|documents|files|their)$/i.test(w))
   if (!words?.length) return <span>{text.slice(0, 260)}</span>
   const match = new RegExp('(?<![\\p{L}\\p{N}])(' + words.join('|') + ')(?![\\p{L}\\p{N}])', 'iu')
   const start = Math.max(0, text.search(match) - 45)
@@ -49,7 +55,7 @@ function Progress({ stage, cloud }: { stage: string; cloud: boolean }) {
   return <div className="progress">
     <p role="status">{stage}</p>
     <div className="row"><progress aria-label="Search progress"/>{seconds}s</div>
-    {cloud && <small>Large libraries can take several minutes. Retry with the same papers to reuse completed batches.</small>}
+    {cloud && <small>Large libraries can take several minutes. Retry with the same files to reuse completed batches.</small>}
   </div>
 }
 
@@ -103,7 +109,7 @@ export function Search({ docs, excluded, open }: Props) {
         rows.map(({ documentId, page, startOffset, text }) => ({ documentId, page, startOffset, text }))
       if (cloud) {
         const status = await checked(await fetch(api('health'), { signal: controller.signal }))
-        if (!(await status.json()).vectors) throw Error('Cloud search is not configured. Use BM25.')
+        if (!(await status.json()).vectors) throw Error('Cloud search is not configured. Use Keyword search.')
         controller.signal.throwIfAborted()
         await markIndexed(scope)
         controller.signal.throwIfAborted()
@@ -140,83 +146,79 @@ export function Search({ docs, excluded, open }: Props) {
   }
 
   return <section aria-label="Passage search" className="search">
-    <div className="thread" ref={thread}>
-      {!turns.length ? <div className="starter">
-        <div className="glyph">{comparing ? <Icon name="compare" size={28}/> : <Logo/>}</div>
-        <h2>{!scope.length ? 'Select a paper' : comparing ? 'Compare your papers' : 'Ask your papers'}</h2>
-        <p>{!scope.length ? 'Choose at least one PDF in the library.' : comparing ?
-          'Name a shared dataset, split and metric to see the evidence for each paper.' :
-          'Search for evidence or start with a question below.'}</p>
-        {!!scope.length && !comparing && <div className="prompts">
-          {prompts.map(([icon, q]) =>
-            <button key={q} disabled={pending} onClick={() => { setQuery(q); setError(''); input.current?.focus() }}>
-              <Icon name={icon}/>{q}<Icon name="external" size={15}/>
-            </button>)}
+    {turns.length > 0 && <div className="thread" ref={thread}>
+      <div className="bar history"><small>Recent questions · {turns.length} / 10</small>
+        <button className="link" disabled={pending} onClick={() => { setTurns([]); setQuery(''); setError(''); input.current?.focus() }}>
+          <Icon name="edit" size={15}/>Clear history
+        </button>
+      </div>
+      {turns.map(({ id, question, mode, hits, comparison }, index) => {
+        const latest = index === turns.length - 1
+        return <details className={'turn' + (latest ? ' latest' : '')} key={id} open={latest}>
+          <summary>
+            <small>{comparison ? 'Comparison' : 'Question'} · {modes[mode]}<Icon name="right" size={16}/></small>
+            <span>{question}</span>
+          </summary>
+          {comparison && <ComparisonPanel initial={comparison} docs={selected}
+            question={question} open={open} numberOf={numberOf} />}
+          {hits && hits.length > 0 && <AnswerPanel question={question} sources={hits.map(h => h.passage)}
+            scope={scope} open={open} numberOf={numberOf} />}
+          {hits && <>
+            <h3 role="status">{hits.length ? 'Top passages' : 'No matching passages. Try a different keyword.'}</h3>
+            <ol>{hits.map(({ passage: p, score }, i) =>
+              <li key={p.documentId + '/' + p.page + '/' + p.startOffset}>
+                <button onClick={() => open(p)}>
+                  <strong><b>{i + 1}</b>{p.filename}<small>{p.ocr && 'OCR · '}p. {p.page}</small><Icon name="external" size={15}/></strong>
+                  <Snippet question={question} text={p.text}/>
+                  <small>PDF {numberOf(p.documentId)} · {modes[mode]} {score.toFixed(4)}</small>
+                </button>
+              </li>
+            )}</ol>
+          </>}
+        </details>
+      })}
+    </div>}
+    <div className={turns.length ? 'dock' : 'starter'}>
+      {!turns.length && <h2>{!scope.length ? 'Choose a document' : comparing ? 'What would you like to compare?' : 'What are you looking for?'}</h2>}
+      <form className="composer" onSubmit={e => { e.preventDefault(); void run() }}>
+        {pending && <Progress stage={stage} cloud={cloud}/>}
+        {error && <div className="bar warning" role="alert">
+          {error}<button className="link" type="submit">Retry</button>
         </div>}
-      </div> : <>
-        <div className="bar history"><small>Recent questions · {turns.length} / 10</small>
-          <button className="link" disabled={pending} onClick={() => { setTurns([]); setQuery(''); setError(''); input.current?.focus() }}>
-            <Icon name="edit" size={15}/>New chat
+        <div className="actions" role="group" aria-label="Search or compare">
+          <button type="button" disabled={pending} aria-pressed={!comparing} onClick={() => { setError(''); setComparing(false) }}>
+            <Icon name="search" size={16}/>Find passages
+          </button>
+          <button type="button" disabled={pending} aria-pressed={comparing} onClick={() => { setError(''); setComparing(true) }}>
+            <Icon name="compare" size={16}/>Compare
           </button>
         </div>
-        {turns.map(({ id, question, mode, hits, comparison }, index) => {
-          const latest = index === turns.length - 1
-          return <details className={'turn' + (latest ? ' latest' : '')} key={id} open={latest}>
-            <summary>
-              <small>{comparison ? 'Comparison' : 'Question'} · {modes[mode]}<Icon name="right" size={16}/></small>
-              <span>{question}</span>
-            </summary>
-            {comparison && <ComparisonPanel initial={comparison} docs={selected}
-              question={question} open={open} numberOf={numberOf} />}
-            {hits && hits.length > 0 && <AnswerPanel question={question} sources={hits.map(h => h.passage)}
-              scope={scope} open={open} numberOf={numberOf} />}
-            {hits && <>
-              <h3 role="status">{hits.length ? 'Top passages' : 'No matching passages. Try a different keyword.'}</h3>
-              <ol>{hits.map(({ passage: p, score }, i) =>
-                <li key={p.documentId + '/' + p.page + '/' + p.startOffset}>
-                  <button onClick={() => open(p)}>
-                    <strong><b>{i + 1}</b>{p.filename}<small>{p.ocr && 'OCR · '}p. {p.page}</small><Icon name="external" size={15}/></strong>
-                    <Snippet question={question} text={p.text}/>
-                    <small>PDF {numberOf(p.documentId)} · {modes[mode]} {score.toFixed(4)}</small>
-                  </button>
-                </li>
-              )}</ol>
-            </>}
-          </details>
-        })}
-      </>}
-    </div>
-    <form className="composer" onSubmit={e => { e.preventDefault(); void run() }}>
-      {pending && <Progress stage={stage} cloud={cloud}/>}
-      {error && <div className="bar warning" role="alert">
-        {error}<button className="link" type="submit">Retry</button>
-      </div>}
-      <div className="actions" role="group" aria-label="Research mode">
-        <button type="button" disabled={pending} aria-pressed={!comparing} onClick={() => { setError(''); setComparing(false) }}>
-          <Icon name="search" size={16}/>Find passages
-        </button>
-        <button type="button" disabled={pending} aria-pressed={comparing} onClick={() => { setError(''); setComparing(true) }}>
-          <Icon name="compare" size={16}/>Compare papers
-        </button>
-      </div>
-      {comparing && scope.length < 2 && <small>Select at least two PDFs to compare.</small>}
-      <div className="question">
-        <input ref={input} type="search" placeholder={comparing ? 'Compare SQuAD 2.0 test F1…' : 'Ask about the selected papers…'} aria-label="Search passages"
-          maxLength={512} value={query} readOnly={pending} onChange={e => { setError(''); setQuery(e.target.value) }} />
-        <div className="bar">
-          <div className="modes" role="group" aria-label="Search method">{(Object.keys(modes) as (keyof typeof modes)[]).map(key =>
-            <button type="button" disabled={pending} key={key} aria-pressed={key === mode}
-              onClick={() => { setError(''); setMode(key) }}>{modes[key]}</button>
-          )}</div>
-          {pending ? <Button key="cancel" type="button" variant="outline" onClick={cancel}>Cancel</Button> :
-            <Button key="submit" type="submit" disabled={!canSubmit}>
-              {cloud ? 'Search with Gemini' : comparing ? 'Build comparison' : 'Search'}<Icon name="arrow" size={16}/>
-            </Button>}
+        {!scope.length ? <small>Select at least one PDF to search.</small> : comparing && scope.length < 2 && <small>Select at least two PDFs to compare.</small>}
+        <div className="question">
+          <input ref={input} type="search" placeholder={comparing ? 'Enter a topic to compare…' : 'Enter a question or keywords…'} aria-label="Search passages"
+            maxLength={512} value={query} readOnly={pending} onChange={e => { setError(''); setQuery(e.target.value) }} />
+          <div className="bar">
+            <div className="modes" role="group" aria-label="Search method">{(Object.keys(modes) as (keyof typeof modes)[]).map(key =>
+              <button type="button" disabled={pending} key={key} aria-pressed={key === mode}
+                onClick={() => { setError(''); setMode(key) }}>{modes[key]}</button>
+            )}</div>
+            {pending ? <Button key="cancel" type="button" variant="outline" onClick={cancel}>Cancel</Button> :
+              <Button key="submit" type="submit" disabled={!canSubmit}>
+                {cloud ? 'Search with Gemini' : comparing ? 'Build comparison' : 'Search'}<Icon name="arrow" size={16}/>
+              </Button>}
+          </div>
         </div>
-      </div>
-      <small>{scope.length} of {docs.length} {docs.length === 1 ? 'PDF' : 'PDFs'} selected · {cloud
-        ? 'Gemini receives your question and unindexed text. Qdrant Cloud stores vectors and random IDs. Use public papers only.'
-        : 'BM25 runs on the server without AI.'}</small>
-    </form>
+        <small>{docs.length === 1 ? (scope.length ? '1 PDF selected' : 'No PDF selected') : scope.length + ' of ' + docs.length + ' PDFs selected'} · {cloud
+          ? 'Gemini receives your question and unindexed text. Qdrant Cloud stores vectors and random IDs. Use public, non-sensitive documents only.'
+          : 'Keyword search runs without AI.'}</small>
+      </form>
+      {!turns.length && !!scope.length && <div className="prompts">
+        <small>Try a question</small>
+        {(comparing ? comparisons : prompts).map(([icon, q]) =>
+          <button key={q} disabled={pending} onClick={() => { setQuery(q); setError(''); input.current?.focus() }}>
+            <Icon name={icon}/>{q}<Icon name="external" size={15}/>
+          </button>)}
+      </div>}
+    </div>
   </section>
 }

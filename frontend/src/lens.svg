@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <style>path{fill:#182028}@media(prefers-color-scheme:dark){path{fill:#f1f3f6}}</style>
-  <path d="M2 4h15l6 6H8v18H2zM11 13h6v9h13v6H11z"/>
-  <rect x="20" y="13" width="10" height="6" fill="#759cec"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 32">
+  <style>path{fill:#262426}@media(prefers-color-scheme:dark){path{fill:#f4f0e9}}</style>
+  <polygon points="1,9 19,1 19,6 1,14" fill="#dc572e"/>
+  <path d="M1 17 25 6.4v5L1 22zm0 8 28-12.4v5L1 30zm11 3 17-7.5v5L19 30z"/>
 </svg>
