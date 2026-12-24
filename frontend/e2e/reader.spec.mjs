@@ -194,7 +194,7 @@ test('public Q08 scores link to the correct benchmark tables', async ({ page }) 
   await expect(page.locator('.latest .interpretation')).toHaveCount(0)
 })
 
-test('keyboard navigation, collapsible panels and a remembered theme', async ({ page }) => {
+test('keyboard navigation, collapsible panels and dark mode on each visit', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Find answers in your documents.' })).toBeVisible()
@@ -203,8 +203,10 @@ test('keyboard navigation, collapsible panels and a remembered theme', async ({ 
     await page.screenshot({ path: '../tmp/welcome.png' })
   }
   await page.getByRole('button', { name: 'Use light theme' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.evaluate(() => localStorage.setItem('researchlens-theme-v2', 'light'))
   await upload(page)
-  await page.getByRole('button', { name: 'Use dark theme' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.getByRole('button', { name: 'Use light theme' })).toBeVisible()
   const header = page.getByRole('banner')
   await expect(header).toContainText('1 document')

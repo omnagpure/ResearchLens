@@ -18,8 +18,11 @@
   --tint: #1c1c1c;
   --edge: #565656;
   --focus: #8abdff;
-  --glow: 0 1px 2px #0003;
-  --glow-hover: 0 2px 5px #0004;
+  --electric: #65a8ff;
+  --electric-line: #65a8ff65;
+  --electric-halo: #378aff22;
+  --glow: 0 1px 2px #0003, 0 0 0 1px var(--electric-line), 0 0 10px var(--electric-halo);
+  --glow-hover: 0 1px 3px #0003, 0 0 0 1px var(--electric), 0 0 14px var(--electric-halo);
   --notice: #303030;
   --sans: "DM Sans Variable", "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -32,19 +35,23 @@
   color-scheme: light;
   --bg: #f6f6f6;
   --surface: #fff;
-  --subtle: #eaeaea;
-  --line: #dcdcdc;
-  --ink: #171717;
-  --muted: #606060;
-  --primary: #181818;
+  --subtle: #e7e7e7;
+  --line: #d8d8d8;
+  --ink: #000;
+  --muted: #303030;
+  --primary: #111;
   --on-primary: #fff;
   --hover: #000;
   --accent: #000;
   --stamp: #666;
   --tint: #f0f0f0;
-  --edge: #a3a3a3;
-  --focus: #2365bc;
-  --notice: #e2e2e2;
+  --edge: #999;
+  --focus: #333;
+  --electric: #777;
+  --electric-line: #0003;
+  --electric-halo: transparent;
+  --passage-emphasis: #0004;
+  --notice: #e8e8e8;
 }
 #root, main, .workspace, aside, .conversation, .search, .evidence, .reader, .panes {
   display: flex;
@@ -130,6 +137,12 @@ h1, .starter h2, .guide h2 {
 .intro-content > p { margin: 22px 0 32px; max-width: 440px; font-size: 17px; line-height: 1.6; letter-spacing: -.01em }
 .intro-content { padding: clamp(25px, 4vw, 62px); align-self: stretch; align-content: center; border: 1px solid var(--line); border-bottom: 0; background: var(--surface) }
 .document-art { display: grid; place-items: center; align-self: stretch; border: 1px solid var(--line); border-width: 1px 1px 0 0; background-color: var(--bg); background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 40px 40px; background-position: center }
+.document-art { position: relative }
+.document-art::before {
+  content: ""; position: absolute; inset: -1px 0 auto; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent 5%, var(--electric-line) 30%, var(--electric) 56%, transparent 95%);
+  filter: drop-shadow(0 1px 3px var(--electric-line));
+}
 .folder { width: 88%; height: auto; pointer-events: none }
 .drop { display: flex; align-items: center; gap: 17px; color: var(--muted); font-size: 14px }
 .drop button { padding: 14px 24px; font-size: 15px; gap: 11px; line-height: 1.4 }
@@ -175,6 +188,12 @@ h1, .starter h2, .guide h2 {
 .heading { padding: 0 20px; height: 54px; flex: none; border-bottom: 1px solid var(--line) }
 .heading h2 { font-size: 15px; font-weight: 600; letter-spacing: -.012em }
 .heading h2 svg { color: var(--muted) }
+.workspace .heading, .workspace .tools { position: relative }
+.workspace .heading::after, .workspace .tools::after {
+  content: ""; position: absolute; inset: auto 0 -1px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--electric-line) 18%, var(--electric) 31%, transparent 80%);
+  filter: drop-shadow(0 1px 3px var(--electric-line));
+}
 .mobile { display: none }
 aside { width: clamp(246px, 22vw, 314px); flex: none; border-right: 1px solid var(--line); background: var(--bg) }
 .libraryBody { flex: 1; overflow: auto; padding: 16px }
@@ -182,7 +201,7 @@ aside { width: clamp(246px, 22vw, 314px); flex: none; border-right: 1px solid va
 .usage { margin: 22px 0 12px; font-size: 13px }
 aside ul { margin-inline: -16px; border-top: 1px solid var(--line) }
 aside li { font-size: 13px; border-bottom: 1px solid var(--line); padding: 14px 16px; overflow-wrap: anywhere }
-.workspace:has(.evidence:not(.collapsed)) aside .current { background: var(--surface); box-shadow: inset 2px 0 var(--stamp) }
+.workspace:has(.evidence:not(.collapsed)) aside .current { background: var(--surface); box-shadow: inset 2px 0 var(--electric) }
 .file input { width: 16px; height: 16px; flex: none }
 .file .filename { flex: 1; text-align: left; justify-content: start; font-size: 14px; font-weight: 600; min-height: 32px; line-height: 1.35; overflow-wrap: anywhere }
 .file .icon { margin-right: -7px; min-width: 24px; padding: 4px }
@@ -272,8 +291,8 @@ mark { color: inherit; background: transparent; font-weight: 700; text-decoratio
 .actions button, .mobile button { border-radius: 0; border-bottom: 2px solid transparent }
 .actions button[aria-pressed=true], .mobile button[aria-pressed=true] { color: var(--accent); border-bottom-color: currentColor }
 .modes button[aria-pressed=true] { color: var(--ink); background: var(--subtle) }
-.question { margin-top: 12px; border: 1px solid var(--edge); padding: 12px; border-radius: 9px; background: var(--bg) }
-.question:focus-within { border-color: var(--focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 18%, transparent) }
+.question { margin-top: 12px; border: 1px solid var(--electric-line); box-shadow: 0 0 10px var(--electric-halo); padding: 12px; border-radius: 9px; background: var(--bg) }
+.question:focus-within { border-color: var(--focus); box-shadow: 0 0 0 2px var(--electric-halo), 0 0 12px var(--electric-halo) }
 .question input { font-size: 16px; width: 100%; padding: 2px 5px 14px; outline: none }
 .question input::placeholder { color: var(--muted) }
 .question .bar { flex-wrap: wrap }
@@ -288,7 +307,7 @@ progress { display: block; width: 100%; height: 8px; margin: 8px 0 }
 .comparison { margin-top: 22px }
 .comparison h2 { font: 620 25px/1.18 var(--sans); letter-spacing: -.04em }
 .comparison .summary { margin: 6px 0 14px }
-.matrix { overflow-x: auto; border: 1px solid var(--line) }
+.matrix { overflow-x: auto; border: 1px solid var(--electric-line); border-radius: 6px; box-shadow: 0 0 8px var(--electric-halo) }
 .matrix table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 14px }
 .matrix td, .matrix th { padding: 11px 13px; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere }
 .matrix tr:last-child td, .matrix tr:last-child th { border-bottom: none }
@@ -347,7 +366,7 @@ canvas { width: 100%; display: block }
 .passages h2 { font-size: 14px; margin-bottom: 9px }
 .passages h2 span { color: var(--muted); background: var(--subtle); font-size: 12px; padding: 2px 6px; margin-left: 4px }
 .passages button { padding: 12px; width: 100%; text-align: left; display: block; border-radius: 0; border-top: 1px solid var(--line); overflow-wrap: anywhere }
-.passages button[aria-pressed=true] { border-color: var(--edge); box-shadow: inset 2px 0 var(--stamp) }
+.passages button[aria-pressed=true] { border-color: var(--electric-line); box-shadow: inset 2px 0 var(--electric) }
 .passages small { display: block; color: var(--accent); margin-bottom: 5px; font-weight: 600 }
 .passages span { font: 16px/1.55 var(--sans) }
 @container (max-width: 500px) {
@@ -463,13 +482,13 @@ canvas { width: 100%; display: block }
 }
 
 .reader-divider, .back-results { display: none }
-.search li button[aria-current=true] { background: var(--tint); box-shadow: inset 2px 0 var(--ink) }
+.search li button[aria-current=true] { background: var(--tint); border-color: var(--electric-line); box-shadow: inset 2px 0 var(--electric), 0 0 8px var(--electric-halo) }
 @media (min-width: 981px) {
   .workspace[data-reading=false] .evidence:not(.collapsed) { flex: var(--reader-share) 1 0; max-width: none; border-left: 0 }
   .reader-divider { display: grid; place-items: center; position: relative; width: 10px; flex: none; cursor: col-resize; touch-action: none; user-select: none }
   .reader-divider::before { content: ""; position: absolute; inset-block: 0; width: 1px; background: var(--line) }
   .reader-divider::after { content: ""; position: relative; width: 3px; height: 32px; border-radius: 3px; background: var(--edge) }
-  .reader-divider:is(:hover,:focus-visible,:active)::after { background: var(--focus) }
+  .reader-divider:is(:hover,:focus-visible,:active)::after { background: var(--electric); box-shadow: 0 0 7px var(--electric-line) }
   .reader-divider:focus-visible { outline-offset: -3px }
 }
 @media (max-width: 980px) {
@@ -477,7 +496,7 @@ canvas { width: 100%; display: block }
 }
 @media (prefers-reduced-motion: no-preference) {
   .paper[data-highlight=true] i { animation: passage-emphasis .65s ease-out }
-  @keyframes passage-emphasis { from { background-color: #659df780 } }
+  @keyframes passage-emphasis { from { background-color: var(--passage-emphasis, #659df780) } }
 }
 
 .results-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px }
@@ -495,6 +514,6 @@ canvas { width: 100%; display: block }
 .comparison-views { margin: 8px 0 }
 .comparison-views button, .composer .actions button { border: 0; border-radius: 4px; padding: 5px 9px; color: var(--muted); font-size: 13px }
 .comparison-views button[aria-pressed=true], .composer .actions button[aria-pressed=true] { color: var(--ink); background: var(--subtle) }
-.comparison-sources section { padding: 12px 14px; border: 1px solid var(--line); border-radius: 7px; margin-bottom: 8px }
+.comparison-sources section { padding: 12px 14px; border: 1px solid var(--electric-line); box-shadow: 0 0 8px var(--electric-halo); border-radius: 7px; margin-bottom: 8px }
 .comparison-sources section h3 { margin: 0; overflow-wrap: anywhere }
 .comparison-sources blockquote { margin-top: 10px; border-left: 2px solid var(--edge); padding-left: 12px }

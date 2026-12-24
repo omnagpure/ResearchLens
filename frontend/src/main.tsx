@@ -57,7 +57,6 @@ function App() {
   useEffect(() => {
     const theme = dark ? 'dark' : 'light'
     document.documentElement.dataset.theme = theme
-    try { localStorage.setItem('researchlens-theme-v2', theme) } catch { /* session only */ }
   }, [dark])
 
   function open(passage: Passage) {
