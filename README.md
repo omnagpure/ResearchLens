@@ -92,4 +92,13 @@ BERT-Large reports 83.1 on PDF page 7 and RoBERTa reports 89.8 on page 9. RoBERT
 
 After downloading the papers, run `uv run python -X utf8 -m app.compare_demo` in `backend` to check [Q08](evaluation/questions.json) offline. Adding `--live` sends the public question and excerpts to Gemini and uses API quota.
 
-The current build is for local evaluation. Public deployment, authentication and shared rate limits are planned for Phase 8.
+## Limited-access preview
+
+1. Create a free Render web service from `main` with root directory `backend`, Dockerfile `./Dockerfile` and health check path `/healthz`. Set `RESEARCHLENS_ACCESS_CODE` to a unique, randomly generated 32-character alphanumeric value. Save it privately. Leave the provider keys empty for the initial deploy.
+2. Check that `/healthz` returns `{"status":"ok"}` and that an ordinary browser visit to `/api/health` returns HTTP 401. A 503 on the latter means the code needs configuration. Render sets `RENDER=true`, which requires an access code even when the variable is missing.
+3. Import the repository into Vercel with root directory `frontend`, the Vite preset and `VITE_API_URL` set to the Render HTTPS origin without a trailing slash or `/api`. Never put secrets in Vite variables. Set `FRONTEND_ORIGIN` on Render to the exact production Vercel origin, including `https://`. Redeploy the API and try uploading and searching a public PDF.
+4. After confirming access, configure `GEMINI_API_KEY` on Render for generation. Add `QDRANT_URL` and `QDRANT_API_KEY` on Render to enable cloud search. Confirm free quotas before use.
+
+Only the health probe is public on the hosted API. The preview uses one shared code held in tab memory. Reloading locks the interface. PDFs and extracted text remain in IndexedDB until cleared, so avoid shared devices. Rotate the code on Render to revoke access. Use only public material. This preview assumes trusted readers and one server process. The process permits 60 authenticated requests per minute, including at most five answer or review requests. Counters reset when the process restarts.
+
+To exercise cross-origin preview access locally, run `npx playwright test --config preview/playwright.config.ts` in `frontend`. This uses isolated ports, a test-only code and simulated model responses.

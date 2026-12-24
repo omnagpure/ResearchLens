@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icons'
 import { Button } from '@/components/ui/button'
-import { api, checked, generationSignal } from './api'
+import { api, generationSignal } from './api'
 import type { Passage } from './passages'
 import { readAnswer, type Citation, type Result } from './stream'
 
@@ -33,12 +33,12 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
     setResult(undefined)
     try {
       const passages = sources.map(({ documentId, page, startOffset, text }) => ({ documentId, page, startOffset, text }))
-      const response = await checked(await fetch(api('answer'), {
-        method: 'POST', cache: 'no-store', redirect: 'error',
+      const response = await api('answer', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-ResearchLens-Consent': 'answer' },
         body: JSON.stringify({ question, selected: scope, passages }),
         signal: generationSignal(controller.signal)
-      }))
+      })
       const outcome = await readAnswer(response, question, sources, setOmitted, claim =>
         setClaims(previous => [...previous, claim]))
       if (!controller.signal.aborted) setResult(outcome)

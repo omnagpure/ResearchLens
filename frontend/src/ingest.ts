@@ -1,7 +1,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import type { Page, Passage, Extraction } from './passages'
-import { api, checked } from './api'
+import { api } from './api'
 import { save, type Saved } from './library'
 
 const MiB = 1024 * 1024
@@ -104,9 +104,9 @@ async function openFile(file: File, entry: Entry, current: Usage[], publish: (en
     if (stored) extraction = stored.extraction
     else {
       try {
-        const response = await checked(await fetch(api('extract'), {
+        const response = await api('extract', {
           method: 'POST', headers: { 'Content-Type': 'application/pdf', Accept: streamType }, body: file, signal
-        }))
+        })
         extraction = await readExtraction(response, pdf.numPages, (done, ocr) =>
           publish({ ...entry, done, total: pdf.numPages, ocr }))
       } catch (error) {

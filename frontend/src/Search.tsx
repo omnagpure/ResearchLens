@@ -4,7 +4,7 @@ import { ComparisonPanel } from './ComparisonPanel'
 import { evidence, resolveSources, validateReport, type Comparison } from './comparison'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { api, checked } from './api'
+import { api } from './api'
 import type { DocumentData } from './ingest'
 import type { Passage } from './passages'
 import { markIndexed } from './library'
@@ -108,19 +108,19 @@ export function Search({ docs, excluded, open }: Props) {
       const passages = comparing ? rows.map(evidence) :
         rows.map(({ documentId, page, startOffset, text }) => ({ documentId, page, startOffset, text }))
       if (cloud) {
-        const status = await checked(await fetch(api('health'), { signal: controller.signal }))
+        const status = await api('health', { signal: controller.signal })
         if (!(await status.json()).vectors) throw Error('Cloud search is not configured. Use Keyword search.')
         controller.signal.throwIfAborted()
         await markIndexed(scope)
         controller.signal.throwIfAborted()
         setStage('Checking saved vectors, indexing new passages and ranking results…')
       }
-      const response = await checked(await fetch(api(comparing ? 'compare/evidence' : 'search'), {
+      const response = await api(comparing ? 'compare/evidence' : 'search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(cloud ? { 'X-ResearchLens-Consent': 'embed' } : {}) },
         body: JSON.stringify({ question, mode, selected: scope, passages }),
-        signal: controller.signal, cache: 'no-store', redirect: 'error'
-      }))
+        signal: controller.signal
+      })
       const data = await response.json()
       if (controller.signal.aborted) return
       if (comparing) {

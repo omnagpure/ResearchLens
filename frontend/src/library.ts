@@ -1,4 +1,4 @@
-import { api, checked } from './api'
+import { api } from './api'
 import { openDB, type DBSchema } from 'idb'
 import type { Extraction } from './passages'
 
@@ -76,10 +76,10 @@ export async function cleanupCloud() {
     const remaining = await db.getAll('pending')
     while (remaining.length) {
       const documents = remaining.splice(0, 5)
-      await checked(await fetch(api('forget'), {
+      await api('forget', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ documents }), redirect: 'error', signal: AbortSignal.timeout(30000)
-      }))
+        body: JSON.stringify({ documents }), signal: AbortSignal.timeout(30000)
+      })
       await Promise.all(documents.map(key => db.delete('pending', key)))
     }
   } finally { db.close() }

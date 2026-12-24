@@ -196,6 +196,8 @@ recent: dict[str, deque] = {}
 
 
 def limit(client):
+    if settings().private_preview:
+        client = "preview"
     now = time.monotonic()
     for key in list(recent):
         if recent[key][-1] <= now - 60:
