@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon, PaperArt } from './Icons'
 import { Landscape } from './Landscape'
 
@@ -23,10 +23,9 @@ const guides = [
   },
 ] as const
 
-export function Welcome({ browse, privacy }: { browse: ReactNode; privacy: string }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [topic, setTopic] = useState(0)
-  const guide = guides[topic]
+export function Welcome({ browse, privacy, onGuide }: {
+  browse: ReactNode; privacy: string; onGuide: (topic: number) => void
+}) {
   return <div className="welcome">
     <div className="intro">
       <Landscape/>
@@ -41,7 +40,7 @@ export function Welcome({ browse, privacy }: { browse: ReactNode; privacy: strin
       </section>
       <div className="features" role="group" aria-label="Quick guides">
         {guides.map(({ title, icon, hint }, i) => <button key={title} aria-haspopup="dialog"
-          onClick={() => { setTopic(i); dialog.current?.showModal() }}>
+          onClick={() => onGuide(i)}>
           <span className="symbol"><Icon name={icon} size={21}/></span>
           <strong>{title}</strong><small>{hint}</small>
           <Icon name="right" size={15}/>
@@ -49,21 +48,28 @@ export function Welcome({ browse, privacy }: { browse: ReactNode; privacy: strin
       </div>
       <small className="privacy"><Icon name="laptop" size={16}/>{privacy}</small>
     </div>
-    <dialog ref={dialog} className="guide" aria-labelledby="guide-title">
-      <div className="bar">
-        <div className="row"><Icon name="book"/>Quick guide · {topic + 1} of 3</div>
-        <button className="icon" aria-label="Close guide" onClick={() => dialog.current?.close()}><Icon name="close"/></button>
-      </div>
-      <h2 id="guide-title">{guide.title}</h2>
-      <p>{guide.text}</p>
-      <blockquote>“{guide.example}”</blockquote>
-      <p>{guide.note}</p>
-      <div className="bar">
-        <button className="link" disabled={!topic} onClick={() => setTopic(topic - 1)}><Icon name="left"/>Back</button>
-        {topic < guides.length - 1
-          ? <button className="primary" onClick={() => setTopic(topic + 1)}>Next<Icon name="forward"/></button>
-          : <button className="primary" onClick={() => dialog.current?.close()}>Done<Icon name="check"/></button>}
-      </div>
-    </dialog>
   </div>
+}
+
+export function Guide({ start, onClose }: { start: number; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [topic, setTopic] = useState(start)
+  const guide = guides[topic]
+  useEffect(() => { dialog.current?.showModal() }, [])
+  return <dialog ref={dialog} className="guide" aria-labelledby="guide-title" onClose={onClose}>
+    <div className="bar">
+      <div className="row"><Icon name="book"/>Quick guide · {topic + 1} of 3</div>
+      <button className="icon" aria-label="Close guide" onClick={() => dialog.current?.close()}><Icon name="close"/></button>
+    </div>
+    <h2 id="guide-title">{guide.title}</h2>
+    <p>{guide.text}</p>
+    <blockquote>“{guide.example}”</blockquote>
+    <p>{guide.note}</p>
+    <div className="bar">
+      <button className="link" disabled={!topic} onClick={() => setTopic(topic - 1)}><Icon name="left"/>Back</button>
+      {topic < guides.length - 1
+        ? <button className="primary" onClick={() => setTopic(topic + 1)}>Next<Icon name="forward"/></button>
+        : <button className="primary" onClick={() => dialog.current?.close()}>Done<Icon name="check"/></button>}
+    </div>
+  </dialog>
 }

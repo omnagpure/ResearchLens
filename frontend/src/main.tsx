@@ -1,5 +1,5 @@
 import { Icon, Logo } from './Icons'
-import { Welcome } from './Welcome'
+import { Guide, Welcome } from './Welcome'
 import { Search } from './Search'
 import { Button } from '@/components/ui/button'
 import { createRoot } from 'react-dom/client'
@@ -48,6 +48,7 @@ function App() {
   const [reading, setReading] = useState(false)
   const reader = useRef<HTMLDivElement>(null)
   const help = useRef<HTMLDialogElement>(null)
+  const [guide, setGuide] = useState<number | null>(null)
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   useEffect(() => {
     const theme = dark ? 'dark' : 'light'
@@ -139,7 +140,7 @@ function App() {
 
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
-      if (help.current?.open || e.ctrlKey || e.metaKey || e.altKey || e.isComposing ||
+      if (guide !== null || help.current?.open || e.ctrlKey || e.metaKey || e.altKey || e.isComposing ||
           (e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) return
       if (e.key === '?') help.current?.showModal()
       else if (e.key === '/' && selected) focusSearch()
@@ -149,7 +150,7 @@ function App() {
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [selected, view, reading])
+  }, [selected, view, reading, guide])
 
   const browse = <Button disabled={busy} onClick={() => input.current?.click()}>
     <Icon name={items.length ? 'add' : 'upload'}/> {items.length ? 'Add PDFs' : 'Choose PDFs'}
@@ -159,16 +160,24 @@ function App() {
   const privacy = 'PDFs go to the server for text extraction. This browser saves the files and text.'
   return <>
     <header className="bar">
-      <div className="brand"><Logo/><span>Research<span>Lens</span></span></div>
-      <div className="row">
-        <button className="shortcuts" onClick={() => help.current?.showModal()} aria-label="Keyboard shortcuts">
-          <Icon name="keyboard" size={20}/><span>Shortcuts</span>
-        </button>
-        <button className="icon" title={themeLabel} aria-label={themeLabel} onClick={() => setDark(!dark)}>
-          <Icon name={dark ? 'sun' : 'moon'} size={20}/>
-        </button>
+      <div className="identity">
+        <div className="brand"><Logo/>ResearchLens</div>
+        <span className="location">{reading ? 'Reader' : items.length ? 'Workspace' : 'Library'}</span>
       </div>
+      <nav aria-label="Tools" className="utilities">
+        <button aria-label="Quick guide" title="Quick guide" aria-haspopup="dialog" onClick={() => setGuide(0)}>
+          <Icon name="book" size={17}/><span>Guide</span>
+        </button>
+        <button onClick={() => help.current?.showModal()} title="Keyboard shortcuts" aria-label="Keyboard shortcuts" aria-haspopup="dialog">
+          <Icon name="keyboard" size={18}/><span>Shortcuts</span>
+        </button>
+        <button className="theme" title={themeLabel} aria-label={themeLabel} onClick={() => setDark(!dark)}>
+          <Icon name={dark ? 'sun' : 'moon'} size={18}/>
+        </button>
+      </nav>
     </header>
+    {guide !== null && <Guide start={guide} onClose={() => setGuide(null)}/>}
+
     <dialog ref={help} aria-label="Keyboard shortcuts">
       <div className="bar"><h2>Keyboard shortcuts</h2>
         <button className="icon" aria-label="Close shortcuts" onClick={() => help.current?.close()}><Icon name="close"/></button>
@@ -188,7 +197,7 @@ function App() {
       {cleanupFailed && <p role="alert">Cloud deletion pending. <button className="link" onClick={cleanup}>Retry deletion</button></p>}
       {notice && <p role="alert">{notice}</p>}
       {restoring ? <p className="placeholder" role="status">Restoring your library…</p> :
-        !items.length ? <Welcome browse={browse} privacy={privacy}/> : <>
+        !items.length ? <Welcome browse={browse} privacy={privacy} onGuide={setGuide}/> : <>
           <nav className="mobile" aria-label="Workspace">
             <button aria-pressed={view === 'library' || !selected} onClick={() => setView('library')}><Icon name="library"/>Library ({ready.length})</button>
             <button aria-pressed={view === 'chat' && !!selected} disabled={!selected} onClick={() => setView('chat')}><Icon name="chat"/>Chat</button>

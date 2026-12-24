@@ -73,3 +73,7 @@ Updated the upload page, light and dark themes, document thumbnails, question hi
 All 51 Pytest, 9 Vitest and 11 Playwright tests passed locally. TypeScript, Vite, Ruff lint and formatting passed. Vite warned about the 791 kB JavaScript bundle. Pytest reported the existing Starlette deprecation and local Qdrant index warning.
 
 Headless Edge checked the upload page from 320 to 1440 pixels wide. At 390 × 844 the comparison score row for BERT and RoBERTa initially appeared partly behind the composer. After adjusting spacing, the browser test verified the row was visible before scrolling. The desktop check verified a highlighted citation remained in view after expanding the reader. Tests used simulated Gemini responses and browser viewport sizes. No physical phone or live provider testing was performed.
+
+### Phase 6.5 follow-up · Header and dark theme
+
+The header now provides guide access from both the library and workspace. Dark mode uses charcoal surfaces and blue accents, including the upload artwork. Thin dividers and underlined tabs replace rounded panels. All 9 Vitest and 11 Playwright tests passed, including keyboard focus after closing the guide, header visibility at 320–1440 pixels and reduced-motion theme switching. TypeScript and Vite passed with a 790 kB bundle warning.

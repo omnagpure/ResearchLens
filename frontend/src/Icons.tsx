@@ -38,46 +38,26 @@ export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: num
 }
 
 export function Logo() {
-  return <svg width="37" height="37" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-    <g stroke="var(--accent)" strokeWidth="2.4">
-      <circle cx="17" cy="17" r="14"/>
-      <circle cx="20.5" cy="17" r="10.5"/>
-      <circle cx="24" cy="17" r="7"/>
-      <path d="m27.5 27.5 9 9" strokeWidth="4.6" strokeLinecap="round"/>
-    </g>
+  return <svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+    <path d="M2 4h15l6 6H8v18H2z"/>
+    <path d="M11 13h6v9h13v6H11z"/>
+    <path d="M20 13h10v6H20z" fill="var(--accent)"/>
   </svg>
 }
 
 export function PaperArt() {
-  return <svg className="art" viewBox="0 0 200 126" fill="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="cover" x2=".35" y2="1">
-        <stop stopColor="#4d9d82"/><stop offset="1" stopColor="#126553"/>
-      </linearGradient>
-      <linearGradient id="paper" x2=".4" y2="1">
-        <stop stopColor="white"/><stop offset="1" stopColor="#f2f2e9"/>
-      </linearGradient>
-    </defs>
-    <g strokeLinecap="round" strokeLinejoin="round">
-      <g transform="rotate(-18 98 101)">
-        <rect x="54" y="23" width="74" height="76" rx="5" fill="#a6c5ba" stroke="#749b8e"/>
-        <path d="M64 35h38M64 43h50m-50 6h48m-48 6h36" stroke="#628e7e" strokeWidth="2"/>
-      </g>
-      <g transform="rotate(16 110 99)">
-        <rect x="75" y="18" width="75" height="81" rx="4" fill="#efe7d3" stroke="#c7bda7"/>
-        <path d="M87 31h39m-39 8h50m-50 6h50m-50 6h50" stroke="#b0a48e" strokeWidth="2"/>
-      </g>
-      <g transform="rotate(-4 100 60)">
-        <rect x="63" y="7" width="77" height="99" rx="4" fill="url(#paper)" stroke="#a1b4aa"/>
-        <path d="M73 20h30" stroke="#407564" strokeWidth="4"/>
-        <path d="M73 28h55m-55 5h48m-48 5h53M73 61h55m-55 5h38" stroke="#bccac1" strokeWidth="2"/>
-        <path d="M115 7v17l5-4 5 4V7" fill="#e1a54d"/>
-        <path d="M73 54l13-7 10 5 10-6 6 2 15-7" stroke="#438975" strokeWidth="2"/>
-        <path d="M73 54l13-2 10 1 10-4 6 3 15-5" stroke="#dfb46c" strokeWidth="1.5"/>
-      </g>
-      <path d="M43 61q-5 0-4 6l7 41q1 6 7 6h94q6 0 7-6l7-48q1-6-5-6h-36q-4 0-7 3l-6 4Z" fill="url(#cover)" stroke="#216f59"/>
-      <path d="M45 63h62l8-6h40" stroke="#d3ffef" strokeOpacity=".5"/>
-      <path d="M100 96V74m-9 9 9-9 9 9M89 99h22" stroke="#fff" strokeWidth="2.6"/>
+  return <svg className="art" viewBox="0 0 110 84" aria-hidden="true" fill="var(--surface)"
+    stroke="currentColor" strokeWidth="1.6" strokeLinejoin="miter">
+    <g transform="rotate(-13 49 55)">
+      <path d="M18 15h45v56H18z" fill="var(--subtle)"/>
+      <path d="M25 25h30m-30 6h27m-27 6h26m-26 6h29" stroke="var(--edge)"/>
     </g>
+    <g transform="rotate(12 64 60)">
+      <path d="M50 15h43v56H50z" fill="var(--tint)"/>
+      <path d="M57 24h29m-29 6h24m-24 6h29m-29 6h27" stroke="var(--edge)"/>
+    </g>
+    <path d="M31 7h35l13 13v54H31z"/>
+    <path d="M66 7v13h13M40 25h17M40 32h30M40 39h22"/>
+    <path d="M55 66V48m-8 8 8-8 8 8" strokeWidth="2.5" stroke="var(--accent)" fill="none"/>
   </svg>
 }
