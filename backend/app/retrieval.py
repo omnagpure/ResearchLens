@@ -224,10 +224,15 @@ async def vector_ranks(data, rows, consent, *, per_document=False, request=None)
 @router.post("/api/search")
 async def search(request: Request, data: Search, x_researchlens_consent: str = Header("")):
     rows = data.eligible()
-    ranks = bm25(rows, data.question)
-    if data.mode != "keyword":
+    if data.mode == "keyword":
+        ranks = bm25(rows, data.question)
+    else:
         semantic_ranks = await vector_ranks(data, rows, x_researchlens_consent, request=request)
-        ranks = semantic_ranks if data.mode == "semantic" else fuse(ranks[:50], semantic_ranks)
+        ranks = (
+            semantic_ranks
+            if data.mode == "semantic"
+            else fuse(bm25(rows, data.question)[:50], semantic_ranks)
+        )
     by_key = {p.key(): p for p in rows}
     return [
         {"score": score, **by_key[key].model_dump(exclude={"text"})} for key, score in ranks[:5]

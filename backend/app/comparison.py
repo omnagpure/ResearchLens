@@ -120,6 +120,10 @@ def study_context(text, question):
     for sentence in re.split(r"(?<=[.!?]) (?=[A-Z])", clean(text)):
         if not 12 <= len(sentence) <= 350 or re.search(r"\btable \d+:", sentence, re.IGNORECASE):
             continue
+        design = DESIGN.search(norm(sentence))
+        limitation = LIMIT.search(sentence)
+        if not design and not limitation:
+            continue
         if not topic and not relevant(sentence, question):
             continue
         if (
@@ -128,14 +132,16 @@ def study_context(text, question):
             and "did not use" not in norm(sentence)
         ):
             continue
-        if DESIGN.search(norm(sentence)):
+        if design:
             yield "conditions", sentence
-        if LIMIT.search(sentence):
+        if limitation:
             yield "limitation", sentence
 
 
 def select_measure(p, question):
     # Require an unambiguous row. Never pick the largest number in a table.
+    if not p.measures:
+        return None
     q = norm(question)
     datasets = {norm(d) for d in DATASET.findall(question)}
     tokens = set(terms(question))
@@ -197,17 +203,20 @@ async def gather(data, consent, request=None):
                 bool(LABEL.search(p.text)),
             ),
         )
-        if data.mode == "keyword" and not relevant(anchor.text, data.question):
+        anchor_relevant = relevant(anchor.text, data.question)
+        if data.mode == "keyword" and not anchor_relevant:
             continue
         first.append(anchor)
         for rank, p in enumerate(candidates):
             if p == anchor:
                 continue
-            context = list(study_context(p.text, data.question))
-            design = max((len(DESIGN.findall(norm(s))) for _, s in context), default=0)
-            extra.append(
-                ((relevant(anchor.text, data.question), design, p.page == anchor.page, -rank), p)
-            )
+            design = 0
+            if DESIGN.search(norm(p.text)):
+                design = max(
+                    (len(DESIGN.findall(norm(s))) for _, s in study_context(p.text, data.question)),
+                    default=0,
+                )
+            extra.append(((anchor_relevant, design, p.page == anchor.page, -rank), p))
     # Preserve one slot per paper, then favor study design and limitations.
     extra.sort(key=lambda pair: pair[0], reverse=True)
     chosen = list(first)
