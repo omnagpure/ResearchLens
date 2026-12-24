@@ -11,13 +11,17 @@ if (origin) {
 export const generationSignal = (signal: AbortSignal) =>
   AbortSignal.any([signal, AbortSignal.timeout(120_000)])
 
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) { super(message) }
+}
+
 export async function api(path: string, options: RequestInit) {
   const response = await fetch(origin + '/api/' + path, {
     ...options, cache: 'no-store', redirect: 'error', credentials: 'omit'
   })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw Error(typeof body?.detail === 'string' ? body.detail : 'Service unavailable. Try again later.')
+    throw new ApiError(response.status, typeof body?.detail === 'string' ? body.detail : 'Service unavailable. Try again later.')
   }
   return response
 }

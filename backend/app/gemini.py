@@ -110,6 +110,8 @@ async def call(client: httpx.AsyncClient, method: str, payload: dict):
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code
             hint = retry_delay(exc.response)
+            if status == 429 and embedding and (hint is None or hint > 5):
+                raise quota_error() from exc
             if status == 429 and hint is None:
                 hint = DEFAULT_RETRY_DELAY
             if status == 429 and not embedding:

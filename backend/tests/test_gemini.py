@@ -196,7 +196,7 @@ def test_embedding_respects_retry_hints_and_counts_attempts(clock):
 
 
 @pytest.mark.parametrize("daily", [True, False])
-def test_daily_limit_stops_and_unknown_quota_is_bounded(clock, daily):
+def test_embedding_quota_without_short_retry_returns_immediately(clock, daily):
     calls = []
 
     def handle(request):
@@ -209,8 +209,8 @@ def test_daily_limit_stops_and_unknown_quota_is_bounded(clock, daily):
             with pytest.raises(HTTPException) as caught:
                 await gemini.embed(client, ["example"])
         assert caught.value.status_code == 429
-        assert len(calls) == (1 if daily else 3)
-        assert clock == ([] if daily else [gemini.DEFAULT_RETRY_DELAY] * 2)
+        assert len(calls) == 1
+        assert clock == []
 
     asyncio.run(run())
 

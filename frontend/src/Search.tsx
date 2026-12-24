@@ -4,7 +4,7 @@ import { ComparisonPanel } from './ComparisonPanel'
 import { evidence, resolveSources, validateReport, type Comparison } from './comparison'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { api } from './api'
+import { api, ApiError } from './api'
 import type { DocumentData } from './ingest'
 import type { Passage } from './passages'
 import { markIndexed } from './library'
@@ -18,6 +18,7 @@ type Turn = {
   id: number
   question: string
   mode: keyof typeof modes
+  notice?: string
   hits?: Hit[]
   comparison?: Comparison
 }
@@ -95,12 +96,13 @@ export function Search({ docs, excluded, open }: Props) {
     setStage('')
     setError(cloud ? 'Search cancelled. Retry to reuse saved batches.' : 'Search cancelled.')
   }
-  async function run() {
+  async function run(searchMode = mode) {
+    const cloud = searchMode !== 'keyword'
     if (!canSubmit || active.current) return
     const controller = new AbortController()
     active.current = controller
     const question = query.trim()
-    const turn = { id: ++sequence.current, question, mode }
+    const turn: Turn = { id: ++sequence.current, question, mode: searchMode }
     setError('')
     setStage(cloud ? 'Checking cloud search availability…' : 'Ranking passages…')
     try {
@@ -115,12 +117,24 @@ export function Search({ docs, excluded, open }: Props) {
         controller.signal.throwIfAborted()
         setStage('Checking saved vectors, indexing new passages and ranking results…')
       }
-      const response = await api(comparing ? 'compare/evidence' : 'search', {
+      const requestResults = (method: keyof typeof modes) => api(comparing ? 'compare/evidence' : 'search', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(cloud ? { 'X-ResearchLens-Consent': 'embed' } : {}) },
-        body: JSON.stringify({ question, mode, selected: scope, passages }),
+        headers: { 'Content-Type': 'application/json', ...(method !== 'keyword' ? { 'X-ResearchLens-Consent': 'embed' } : {}) },
+        body: JSON.stringify({ question, mode: method, selected: scope, passages }),
         signal: controller.signal
       })
+      let response
+      try {
+        response = await requestResults(searchMode)
+      } catch (e) {
+        if (!cloud || !(e instanceof ApiError) || e.status !== 429) throw e
+        controller.signal.throwIfAborted()
+        turn.mode = 'keyword'
+        turn.notice = 'Gemini reached its indexing quota. Showing keyword results.'
+        setMode('keyword')
+        setStage('Ranking passages with Keyword search?')
+        response = await requestResults('keyword')
+      }
       const data = await response.json()
       if (controller.signal.aborted) return
       if (comparing) {
@@ -152,13 +166,14 @@ export function Search({ docs, excluded, open }: Props) {
           <Icon name="edit" size={15}/>Clear history
         </button>
       </div>
-      {turns.map(({ id, question, mode, hits, comparison }, index) => {
+      {turns.map(({ id, question, mode, hits, comparison, notice }, index) => {
         const latest = index === turns.length - 1
         return <details className={'turn' + (latest ? ' latest' : '')} key={id} open={latest}>
           <summary>
             <small>{comparison ? 'Comparison' : 'Question'} · {modes[mode]}<Icon name="right" size={16}/></small>
             <span>{question}</span>
           </summary>
+          {notice && <p role="status">{notice}</p>}
           {comparison && <ComparisonPanel initial={comparison} docs={selected}
             question={question} open={open} numberOf={numberOf} />}
           {hits && hits.length > 0 && <AnswerPanel question={question} sources={hits.map(h => h.passage)}
@@ -182,6 +197,11 @@ export function Search({ docs, excluded, open }: Props) {
       {!turns.length && <h2>{!scope.length ? 'Choose a document' : comparing ? 'What would you like to compare?' : 'What are you looking for?'}</h2>}
       <form className="composer" onSubmit={e => { e.preventDefault(); void run() }}>
         {pending && <Progress stage={stage} cloud={cloud}/>}
+        {pending && cloud && <button className="link" type="button" onClick={() => {
+          cancel()
+          setMode('keyword')
+          void run('keyword')
+        }}>Use Keyword now</button>}
         {error && <div className="bar warning" role="alert">
           {error}<button className="link" type="submit">Retry</button>
         </div>}

@@ -217,6 +217,20 @@ test('keyboard navigation, collapsible panels and a remembered theme', async ({ 
   if (process.env.RESEARCHLENS_SCREENSHOTS) await page.screenshot({ path: '../tmp/desktop-dark.png' })
 })
 
+test('embedding quota automatically returns keyword passages for the same question', async ({ page }) => {
+  await upload(page)
+  await page.route('**/api/health', route => route.fulfill({ json: { vectors: true } }))
+  await page.route('**/api/search', route => route.fulfill({
+    status: 429, json: { detail: 'Gemini quota reached.' }
+  }), { times: 1 })
+  await page.getByRole('button', { name: 'Hybrid' }).click()
+  await page.getByRole('searchbox').fill('local')
+  await page.getByRole('searchbox').press('Enter')
+  await expect(page.locator('.turn')).toContainText('Showing keyword results')
+  await expect(page.locator('.search li')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Keyword', exact: true })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('cancel slow indexing, recover from failure and retry without losing the question', async ({ page }) => {
   await upload(page)
   await page.route('**/api/health', route => route.fulfill({ json: { vectors: true } }))
