@@ -19,6 +19,7 @@ type Turn = {
   id: number
   question: string
   mode: keyof typeof modes
+  ask: boolean
   timings?: string
   notice?: string
   hits?: Hit[]
@@ -66,7 +67,9 @@ export function Search({ docs, excluded, current, open }: Props) {
   const [searchDraft, setSearchDraft] = useState('')
   const [comparisonDraft, setComparisonDraft] = useState('')
   const [mode, setMode] = useState<keyof typeof modes>('keyword')
-  const [comparing, setComparing] = useState(false)
+  const [task, setTask] = useState<'ask' | 'find' | 'compare'>('ask')
+  const comparing = task === 'compare'
+  const asking = task === 'ask'
   const query = comparing ? comparisonDraft : searchDraft
   const setQuery = comparing ? setComparisonDraft : setSearchDraft
   const [turns, setTurns] = useState<Turn[]>([])
@@ -107,7 +110,7 @@ export function Search({ docs, excluded, current, open }: Props) {
     const controller = new AbortController()
     active.current = controller
     const question = query.trim()
-    const turn: Turn = { id: ++sequence.current, question, mode: searchMode }
+    const turn: Turn = { id: ++sequence.current, question, mode: searchMode, ask: asking }
     setError('')
     const started = performance.now()
     setStage(cloud ? 'Preparing cloud search…' : 'Ranking passages…')
@@ -135,7 +138,7 @@ export function Search({ docs, excluded, current, open }: Props) {
         turn.mode = 'keyword'
         turn.notice = 'Gemini reached its indexing quota. Showing keyword results.'
         setMode('keyword')
-        setStage('Ranking passages with Keyword search?')
+        setStage('Ranking passages with keyword search\u2026')
         response = await requestResults('keyword')
       }
       const data = await response.json()
@@ -180,7 +183,7 @@ export function Search({ docs, excluded, current, open }: Props) {
           <Icon name="edit" size={15}/>Clear history
         </button>
       </div>
-      {turns.map(({ id, question, mode, hits, comparison, notice, timings }, index) => {
+      {turns.map(({ id, question, mode, hits, comparison, notice, timings, ask }, index) => {
         const latest = index === turns.length - 1
         return <details className={'turn' + (latest ? ' latest' : '')} key={id} open={latest}>
           <summary>
@@ -191,7 +194,7 @@ export function Search({ docs, excluded, current, open }: Props) {
           {notice && <p role="status">{notice}</p>}
           {comparison && <ComparisonPanel initial={comparison} docs={selected}
             question={question} open={open} numberOf={numberOf} />}
-          {hits && hits.length > 0 && <AnswerPanel question={question} sources={hits.map(h => h.passage)}
+          {ask && hits && hits.length > 0 && <AnswerPanel question={question} sources={hits.map(h => h.passage)}
             scope={scope} open={open} numberOf={numberOf} />}
           {hits && <>
             <div className="results-heading">
@@ -216,7 +219,7 @@ export function Search({ docs, excluded, current, open }: Props) {
       })}
     </div>}
     <div className={turns.length ? 'dock' : 'starter'}>
-      {!turns.length && <h2>{!scope.length ? 'Choose a document' : comparing ? 'What would you like to compare?' : 'What are you looking for?'}</h2>}
+      {!turns.length && <h2>{!scope.length ? 'Choose a document' : comparing ? 'What would you like to compare?' : asking ? 'What would you like to ask?' : 'What are you looking for?'}</h2>}
       <form className="composer" onSubmit={e => { e.preventDefault(); void run() }}>
         {pending && <Progress stage={stage} cloud={cloud}/>}
         {pending && cloud && <button className="link" type="button" onClick={() => {
@@ -227,32 +230,38 @@ export function Search({ docs, excluded, current, open }: Props) {
         {error && <div className="bar warning" role="alert">
           {error}<button className="link" type="submit">Retry</button>
         </div>}
-        <div className="actions" role="group" aria-label="Search or compare">
-          <button type="button" disabled={pending} aria-pressed={!comparing} onClick={() => { setError(''); setComparing(false) }}>
+        <div className="actions" role="group" aria-label="Choose a task">
+          <button type="button" aria-label="Ask mode" disabled={pending} aria-pressed={asking} onClick={() => { setError(''); setTask('ask') }}>
+            <Icon name="quote" size={16}/>Ask
+          </button>
+          <button type="button" disabled={pending} aria-pressed={task === 'find'} onClick={() => { setError(''); setTask('find') }}>
             <Icon name="search" size={16}/>Find passages
           </button>
-          <button type="button" disabled={pending} aria-pressed={comparing} onClick={() => { setError(''); setComparing(true) }}>
+          <button type="button" disabled={pending} aria-pressed={comparing} onClick={() => { setError(''); setTask('compare') }}>
             <Icon name="compare" size={16}/>Compare
           </button>
         </div>
         {!scope.length ? <small>Select at least one PDF to search.</small> : comparing && scope.length < 2 && <small>Select at least two PDFs to compare.</small>}
         <div className="question">
-          <input ref={input} type="search" placeholder={comparing ? 'Enter a topic to compare…' : 'Enter a question or keywords…'} aria-label="Search passages"
+          <input ref={input} type="search" placeholder={comparing ? 'Enter a topic to compare…' : asking ? 'Ask about your documents\u2026' : 'Enter a question or keywords…'} aria-label={asking ? 'Ask a question' : comparing ? 'Comparison topic' : 'Search passages'}
             maxLength={512} value={query} readOnly={pending} onChange={e => { setError(''); setQuery(e.target.value) }} />
           <div className="bar">
-            <div className="modes" role="group" aria-label="Search method">{(Object.keys(modes) as (keyof typeof modes)[]).map(key =>
-              <button type="button" disabled={pending} key={key} aria-pressed={key === mode}
-                onClick={() => { setError(''); setMode(key) }}>{modes[key]}</button>
-            )}</div>
+            <details className="search-options">
+              <summary>Search options</summary>
+              <div className="modes" role="group" aria-label="Search method">{(Object.keys(modes) as (keyof typeof modes)[]).map(key =>
+                <button type="button" disabled={pending} key={key} aria-pressed={key === mode}
+                  onClick={() => { setError(''); setMode(key) }}>{modes[key]}</button>
+              )}</div>
+            </details>
             {pending ? <Button key="cancel" type="button" variant="outline" onClick={cancel}>Cancel</Button> :
               <Button key="submit" type="submit" disabled={!canSubmit}>
-                {cloud ? 'Search with Gemini' : comparing ? 'Build comparison' : 'Search'}<Icon name="arrow" size={16}/>
+                {asking ? 'Ask' : cloud ? 'Search with Gemini' : comparing ? 'Build comparison' : 'Search'}<Icon name="arrow" size={16}/>
               </Button>}
           </div>
         </div>
         <small>{docs.length === 1 ? (scope.length ? '1 PDF selected' : 'No PDF selected') : scope.length + ' of ' + docs.length + ' PDFs selected'} · {cloud
           ? 'Gemini receives your question and unindexed text. Qdrant Cloud stores vectors and random IDs. Use public, non-sensitive documents only.'
-          : 'Keyword search runs without AI.'}</small>
+          : asking ? '' : 'Keyword search runs without AI.'}{asking && ' Sends your question and up to 5 matching excerpts to Gemini.'}</small>
       </form>
       {!!scope.length && <PrepareIndex documents={selected}/>}
       {!turns.length && !!scope.length && <div className="prompts">

@@ -16,12 +16,17 @@ type Props = {
 export function AnswerPanel({ question, sources, scope, open, numberOf }: Props) {
   const [claims, setClaims] = useState<Citation[]>([])
   const [result, setResult] = useState<Result>()
-  const [pending, setPending] = useState(false)
+  const [pending, setPending] = useState(true)
   const [error, setError] = useState('')
   const [timing, setTiming] = useState('')
   const [omitted, setOmitted] = useState(0)
   const active = useRef<AbortController | null>(null)
-  useEffect(() => () => active.current?.abort(), [])
+  // Each panel belongs to one submitted turn. Defer the start so a discarded
+  // mount (including React Strict Mode's effect replay) sends no request.
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void ask() }, 0)
+    return () => { window.clearTimeout(timer); active.current?.abort() }
+  }, [])
 
   async function ask() {
     if (active.current || sources.some(p => !scope.includes(p.documentId))) return
@@ -66,12 +71,10 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
 
   return <div className="answer">
     <div className="bar">
-      <strong className="row"><Icon name="quote"/>{result && claims.length ? 'Cited answer' : 'Ask about these passages'}</strong>
+      <strong className="row"><Icon name="quote"/>{result && claims.length ? 'Cited answer' : 'Answer'}</strong>
       {pending ? <Button variant="outline" onClick={() => active.current?.abort()}>Cancel answer</Button>
-        : <Button onClick={ask}>Ask Gemini Flash</Button>}
+        : error && <Button onClick={ask}>Retry answer</Button>}
     </div>
-    <p>Gemini receives your question and up to {sources.length} {sources.length === 1 ? 'excerpt' : 'excerpts'}.
-      Use public, non-sensitive material only.</p>
     <details>
       <summary>Preview the evidence</summary>
       <p>{question}</p>

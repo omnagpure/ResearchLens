@@ -14,7 +14,6 @@ test('visitors can upload, search and ask across origins without signing in', as
   })
   await page.getByRole('searchbox').fill('How many examples?')
   await page.getByRole('searchbox').press('Enter')
-  await page.getByRole('button', {name: 'Ask Gemini Flash'}).click()
   await expect(page.locator('blockquote')).toContainText('We used 30 examples.')
   await page.reload()
   await expect(page.getByRole('searchbox')).toBeVisible()

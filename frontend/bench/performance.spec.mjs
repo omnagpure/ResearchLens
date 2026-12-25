@@ -76,18 +76,16 @@ test('live public answers', async ({page}) => {
     const input = page.getByRole('searchbox')
     await input.fill(q.question)
     const start = performance.now()
+    const sent = page.waitForResponse(r => r.url().endsWith('/api/answer'), {timeout: 125000})
     await input.press('Enter')
     const answer = page.locator('.latest .answer')
-    const ask = answer.getByRole('button', {name: 'Ask Gemini Flash'})
-    await ask.waitFor({timeout: 10000})
+    await answer.waitFor({timeout: 10000})
     const sources = await page.locator('.latest li button strong').allTextContents()
-    const sent = page.waitForResponse(r => r.url().endsWith('/api/answer'), {timeout: 125000})
-    await ask.click()
     next = Date.now() + 12500
     const response = await sent
     await answer.locator('blockquote, .refusal, .warning').first().waitFor({timeout: 125000})
     const ms = Math.round(performance.now() - start)
-    await ask.waitFor()
+    await answer.getByRole('button', {name: 'Cancel answer'}).waitFor({state: 'hidden'})
     const claims = await answer.locator('blockquote').evaluateAll(nodes => nodes.map(node => ({
       quote: node.querySelector('p').textContent.slice(1, -1),
       citation: node.querySelector('button').textContent

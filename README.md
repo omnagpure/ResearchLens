@@ -72,9 +72,9 @@ To repeat the live answer benchmark with the downloaded public evaluation papers
 
 ## Cited answers
 
-Set `GEMINI_API_KEY` in `backend/.env` and restart the API. BM25 plus **Ask Gemini Flash** works independently of Qdrant. Cited answers default to `gemini-3.5-flash-lite`. Set `GEMINI_ANSWER_MODEL` to override it. Confirm that your project has free access to the selected [Flash model](https://ai.google.dev/gemini-api/docs/pricing) before using it. The application does not provision accounts or manage provider billing.
+Set `GEMINI_API_KEY` in `backend/.env` and restart the API. BM25 plus **Ask** works independently of Qdrant. Cited answers default to `gemini-3.5-flash-lite`. Set `GEMINI_ANSWER_MODEL` to override it. Confirm that your project has free access to the selected [Flash model](https://ai.google.dev/gemini-api/docs/pricing) before using it. The application does not provision accounts or manage provider billing.
 
-Search, expand **Preview the evidence**, then choose **Ask Gemini Flash**. The API sends the question and up to five excerpts to Gemini. The browser receives checked quotations over SSE. Click a citation to open the original passage. Changing the selection clears the answer. Cancelling a request cannot recall data already sent.
+Enter a question in **Ask** mode and press Enter. Matching passages appear while Gemini prepares the cited answer. Choose **Find passages** for search alone. **Search options** lets you switch from keyword retrieval to semantic or hybrid retrieval. The API sends the question and up to five excerpts to Gemini. The browser receives checked quotations over SSE. Click a citation to open the original passage. Changing the selection clears the answer. Cancelling a request cannot recall data already sent.
 
 Comparison reviews use `GEMINI_FLASH_MODEL`, which defaults to `gemini-3.8-flash`. On a Gemini HTTP 429, the server tries the next configured backup, skipping duplicate model IDs and using the same API key and excerpts. The result identifies the backup model when one is used. Set `GEMINI_FALLBACK_MODELS` in `backend/.env` to a comma-separated list of compatible model IDs, or leave the value empty to disable switching. Restart FastAPI after changing settings.
 

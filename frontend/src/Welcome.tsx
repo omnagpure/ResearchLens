@@ -5,7 +5,7 @@ import { Folder } from './Folder'
 const guides = [
   {
     title: 'Find passages', icon: 'search', hint: 'Locate a clause in a contract',
-    text: 'Choose your documents and enter a question or phrase. Keyword search (BM25) finds the words you type. Select a result to read the original page.',
+    text: 'Choose Find passages and enter a question or phrase. Keyword search (BM25) finds the words you type. Select a result to read the original page.',
     example: 'When does the contract expire?',
     note: 'Semantic and Hybrid send the question and unindexed text to Gemini. Qdrant Cloud stores vectors and document IDs. Use public, non-sensitive documents only.',
   },
@@ -17,7 +17,7 @@ const guides = [
   },
   {
     title: 'Check citations', icon: 'quote', hint: 'Trace an answer to its source',
-    text: 'After searching, choose Ask Gemini Flash for an answer with page links. Select a citation to see the passage in the original PDF.',
+    text: 'In Ask mode, enter a question and press Enter for an answer with page links. Select a citation to see the passage in the original PDF.',
     example: 'What does the warranty cover?',
     note: 'Gemini receives your question and selected excerpts. Use public, non-sensitive documents only.',
   },

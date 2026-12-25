@@ -35,6 +35,7 @@ test('BM25 searches only selected files and opens the matching page', async ({ p
   await upload(page)
   const input = page.getByRole('searchbox')
   await input.fill('local')
+  await page.getByRole('button', { name: 'Find passages', exact: true }).click()
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   const result = page.locator('.search li button').first()
   await expect(page.locator('.results-heading')).toContainText('sample.pdf')
@@ -46,7 +47,7 @@ test('BM25 searches only selected files and opens the matching page', async ({ p
   await expect(page.locator('.passages [aria-pressed=true]')).toContainText('Local test text')
   await page.getByRole('checkbox').uncheck()
   await expect(result).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled()
 })
 
 test('stream a verified citation, open its page, then decline an unsupported metric', async ({ page }) => {
@@ -58,8 +59,6 @@ test('stream a verified citation, open its page, then decline an unsupported met
   const input = page.getByRole('searchbox')
   await input.fill('How many examples?')
   await input.press('Enter')
-  const ask = page.getByRole('button', { name: 'Ask Gemini Flash' })
-  await ask.click()
   const citation = page.locator('.latest blockquote')
   await expect(citation).toContainText('We used 30 examples.')
   await citation.getByRole('button').click()
@@ -69,7 +68,6 @@ test('stream a verified citation, open its page, then decline an unsupported met
   await input.press('Enter')
   await expect(page.locator('.turn')).toHaveCount(2)
   await expect(page.locator('.turn').first().locator('blockquote')).toBeHidden()
-  await ask.click()
   await expect(page.locator('.refusal')).toContainText('enough evidence')
   await expect(citation).toHaveCount(0)
   await page.locator('.turn > summary').first().click()
@@ -239,6 +237,8 @@ test('embedding quota automatically returns keyword passages for the same questi
   await page.route('**/api/search', route => route.fulfill({
     status: 429, json: { detail: 'Gemini quota reached.' }
   }), { times: 1 })
+  await page.getByRole('button', { name: 'Find passages', exact: true }).click()
+  await page.getByText('Search options', { exact: true }).click()
   await page.getByRole('button', { name: 'Hybrid' }).click()
   await page.getByRole('searchbox').fill('local')
   await page.getByRole('searchbox').press('Enter')
@@ -255,6 +255,8 @@ test('cancel slow indexing, recover from failure and retry without losing the qu
     await gate
     await route.fulfill({ json: [] })
   }, { times: 1 })
+  await page.getByRole('button', { name: 'Find passages', exact: true }).click()
+  await page.getByText('Search options', { exact: true }).click()
   await page.getByRole('button', { name: 'Hybrid' }).click()
   const query = page.getByRole('searchbox')
   await query.fill('local')
@@ -298,7 +300,6 @@ test('mobile library, verified answer, comparison and reading position', async (
   const input = page.getByRole('searchbox')
   await input.fill('How many words in BooksCorpus and English Wikipedia?')
   await input.press('Enter')
-  await page.getByRole('button', { name: 'Ask Gemini Flash' }).click()
   await expect(page.locator('blockquote')).toContainText('800M words')
   if (process.env.RESEARCHLENS_SCREENSHOTS) await page.screenshot({ path: '../tmp/mobile-answer.png' })
   await page.locator('blockquote button').first().click()
@@ -349,6 +350,7 @@ test('a failed upload stays visible on narrow screens alongside readable files',
   await page.getByRole('button', { name: 'Remove empty.pdf' }).click()
   await page.getByRole('button', { name: 'Find', exact: true }).click()
   await page.getByRole('searchbox').fill('local')
+  await page.getByRole('button', { name: 'Find passages', exact: true }).click()
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await page.locator('.search li button').click()
   await expect(page.getByLabel('Original PDF page 1')).toBeVisible()
@@ -433,7 +435,6 @@ test('OCR reads the scanned page, links a verified quote and restores without re
   await query.fill('How many volunteers did the survey include?')
   await query.press('Enter')
   await expect(page.locator('.search li').first()).toContainText('OCR · p. 2')
-  await page.getByRole('button', { name: 'Ask Gemini Flash' }).click()
   await expect(page.locator('blockquote')).toContainText('240 volunteers')
   await page.getByRole('button', { name: /survey.pdf · page 2 · OCR/ }).click()
   await expect(page.getByLabel('Original PDF page 2')).toBeVisible()
@@ -509,4 +510,37 @@ test('prepare selected PDFs with consent before asking a question', async ({ pag
   expect(selected).toHaveLength(1)
   expect(passages.length).toBeGreaterThan(0)
   expect(passages.every(p => p.documentId === selected[0])).toBe(true)
+})
+
+test('Ask shows passages during generation and preserves them after an outage', async ({ page }) => {
+  await upload(page)
+  let calls = 0
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  await page.route('**/api/answer', async route => {
+    calls++
+    expect(route.request().headers()['x-researchlens-consent']).toBe('answer')
+    await gate
+    await route.fulfill({ status: 503, json: { detail: 'Gemini unavailable.' } })
+  })
+  const query = page.getByRole('searchbox')
+  await expect(page.getByRole('button', { name: 'Ask mode' })).toHaveAttribute('aria-pressed', 'true')
+  await query.fill('local')
+  await query.press('Enter')
+  await expect(page.locator('.latest li')).toHaveCount(1)
+  await expect(page.getByText('Checking the selected evidence…')).toBeVisible()
+  release()
+  await expect(page.locator('.latest .answer')).toContainText('Gemini unavailable.')
+  await expect(page.locator('.latest li button')).toBeVisible()
+  await page.getByRole('button', { name: 'Find passages', exact: true }).click()
+  await query.fill('local')
+  await query.press('Enter')
+  await expect(page.locator('.turn')).toHaveCount(2)
+  await expect(page.locator('.latest li')).toHaveCount(1)
+  await expect(page.locator('.latest .answer')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Ask mode' }).click()
+  await query.fill('zzzzzzzz')
+  await query.press('Enter')
+  await expect(page.locator('.latest')).toContainText('No matching passages')
+  expect(calls).toBe(1)
 })
