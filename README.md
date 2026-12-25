@@ -4,9 +4,7 @@ ResearchLens lets you search a set of PDFs, compare what they report and open th
 
 [Open the public demo](https://research-lens-flame.vercel.app/) | [Run locally](#run-locally) | [Read the usage guide](docs/usage.md)
 
-![ResearchLens comparing three papers, with BERT-Large and RoBERTa scores linked to their source pages](docs/screenshots/comparison.png)
-
-*Three papers selected, two reported scores. Each page link opens the evidence behind that cell.*
+![ResearchLens home page with the Choose PDFs button and options to find passages, compare documents, and check citations](docs/screenshots/welcome.png)
 
 ## Choose a workflow
 
@@ -42,6 +40,10 @@ For cloud features, copy [backend/.env.example](backend/.env.example) to `backen
 ## Compare papers
 
 Run `node scripts/papers.mjs` from the repository root to download the three public evaluation PDFs into `tmp/papers/`. Add all three to the workspace and enter "Compare SQuAD 2.0 test F1 for BERT-Large and RoBERTa" in Keyword comparison mode. Open the cited pages to verify 83.1 on BERT page 7 and 89.8 on RoBERTa page 9. RoBERTa page 8 describes a difference in fine-tuning data that matters when interpreting the scores. [Step-by-step comparison](docs/usage.md#compare-papers)
+
+![ResearchLens comparing three papers, with BERT-Large and RoBERTa scores linked to their source pages](docs/screenshots/comparison.png)
+
+*Three papers selected, two reported scores. Each page link opens the evidence behind that cell.*
 
 ![Expanded reader showing the highlighted SQuAD results table on page 9 of RoBERTa beside its extracted passages](docs/screenshots/citation.png)
 
