@@ -13,8 +13,8 @@ from .config import settings
 
 EMBEDDING = "gemini-embedding-2"
 DIMENSIONS = 768
-ATTEMPT_TIMEOUT = 45
-GENERATION_TIMEOUT = 105
+ATTEMPT_TIMEOUT = 20
+CALL_TIMEOUT = 45
 MAX_ATTEMPTS = 3
 EMBEDDING_BATCH_SIZE = 64
 DEFAULT_RETRY_DELAY = 62
@@ -74,7 +74,7 @@ async def call(client: httpx.AsyncClient, method: str, payload: dict):
     if not key:
         raise HTTPException(503, "Gemini is not configured. BM25 is available.")
     embedding = method.endswith(":batchEmbedContents")
-    deadline = None if embedding else monotonic() + GENERATION_TIMEOUT
+    deadline = monotonic() + CALL_TIMEOUT
     backups = fallback_methods(method)
     active = method
     for attempt in range(MAX_ATTEMPTS):
@@ -84,9 +84,7 @@ async def call(client: httpx.AsyncClient, method: str, payload: dict):
                 active = next(backups, None)
                 if active is None:
                     raise quota_error()
-        remaining = (
-            ATTEMPT_TIMEOUT if deadline is None else min(ATTEMPT_TIMEOUT, deadline - monotonic())
-        )
+        remaining = min(ATTEMPT_TIMEOUT, deadline - monotonic())
         if remaining <= 0:
             raise HTTPException(502, "Gemini did not respond. Try later or use BM25.")
         last_attempt = attempt + 1 == MAX_ATTEMPTS
@@ -107,6 +105,8 @@ async def call(client: httpx.AsyncClient, method: str, payload: dict):
         except (TimeoutError, httpx.TimeoutException, httpx.NetworkError) as exc:
             if last_attempt:
                 raise HTTPException(502, "Gemini did not respond. Try later or use BM25.") from exc
+            if not embedding:
+                active = next(backups, active)
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code
             hint = retry_delay(exc.response)
@@ -131,7 +131,7 @@ async def call(client: httpx.AsyncClient, method: str, payload: dict):
                 ) from exc
         except (httpx.HTTPError, ValueError) as exc:
             raise HTTPException(502, "Invalid response from Gemini. Try again later.") from exc
-        if deadline is not None and monotonic() + delay >= deadline:
+        if monotonic() + delay >= deadline:
             raise HTTPException(502, "Gemini did not respond. Try later or use BM25.")
         await sleep(delay)
 

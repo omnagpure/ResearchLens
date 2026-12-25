@@ -7,7 +7,7 @@ if (origin) {
     throw Error('The API address must be an HTTPS origin.')
 }
 
-// The server allows 105 seconds including retries. Leave time for transport.
+// The server allows 45 seconds for Gemini. Allow additional time for service startup and transport.
 export const generationSignal = (signal: AbortSignal) =>
   AbortSignal.any([signal, AbortSignal.timeout(120_000)])
 

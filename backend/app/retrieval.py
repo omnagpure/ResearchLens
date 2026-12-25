@@ -132,33 +132,10 @@ def cloud():
 
 
 async def semantic(db, client, rows, question, *, per_document=False):
-    if not await db.collection_exists(COLLECTION):
-        await db.create_collection(
-            COLLECTION,
-            vectors_config=models.VectorParams(
-                size=gemini.DIMENSIONS, distance=models.Distance.COSINE
-            ),
-        )
-        await db.create_payload_index(COLLECTION, "document", models.PayloadSchemaType.KEYWORD)
     by_key = {row.key(): row for row in rows}
-    # Reuse stored vectors on later questions. Only opaque IDs are stored as payload.
     keys = list(by_key)
-    batch_size = gemini.EMBEDDING_BATCH_SIZE
-    for i in range(0, len(keys), batch_size):
-        chunk = keys[i : i + batch_size]
-        existing = await db.retrieve(COLLECTION, ids=chunk, with_payload=False, with_vectors=False)
-        known = {str(point.id) for point in existing}
-        missing = [key for key in chunk if key not in known]
-        if not missing:
-            continue
-        vectors = await gemini.embed(client, [by_key[key].text for key in missing])
-        points = [
-            models.PointStruct(
-                id=key, vector=vector, payload={"document": str(by_key[key].documentId)}
-            )
-            for key, vector in zip(missing, vectors, strict=True)
-        ]
-        await db.upsert(COLLECTION, points=points, wait=True)
+    async with index_lock:
+        await ensure_indexed(db, client, by_key, keys)
     (vector,) = await gemini.embed(client, [question], query=True)
     if per_document:
         # A global top-k can leave a paper with no candidates even if it
@@ -168,6 +145,47 @@ async def semantic(db, client, rows, question, *, per_document=False):
             groups.setdefault(row.documentId, []).append(key)
         return {doc: await nearest(db, vector, ids) for doc, ids in groups.items()}
     return await nearest(db, vector, keys)
+
+
+async def ensure_indexed(db, client, by_key, keys):
+    if not await db.collection_exists(COLLECTION):
+        await db.create_collection(
+            COLLECTION,
+            vectors_config=models.VectorParams(
+                size=gemini.DIMENSIONS, distance=models.Distance.COSINE
+            ),
+        )
+        await db.create_payload_index(COLLECTION, "document", models.PayloadSchemaType.KEYWORD)
+    # ID-only lookups are much smaller than embedding requests or vector writes.
+    missing = []
+    for i in range(0, len(keys), 512):
+        chunk = keys[i : i + 512]
+        existing = await db.retrieve(COLLECTION, ids=chunk, with_payload=False, with_vectors=False)
+        known = {str(point.id) for point in existing}
+        missing.extend(key for key in chunk if key not in known)
+
+    async def save_batch(batch):
+        vectors = await gemini.embed(client, [by_key[key].text for key in batch])
+        points = [
+            models.PointStruct(
+                id=key, vector=vector, payload={"document": str(by_key[key].documentId)}
+            )
+            for key, vector in zip(batch, vectors, strict=True)
+        ]
+        await db.upsert(COLLECTION, points=points, wait=True)
+
+    size = gemini.EMBEDDING_BATCH_SIZE
+    for i in range(0, len(missing), 2 * size):
+        tasks = [
+            asyncio.create_task(save_batch(missing[j : j + size]))
+            for j in range(i, min(i + 2 * size, len(missing)), size)
+        ]
+        try:
+            await asyncio.gather(*tasks)
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def nearest(db, vector, keys):
@@ -206,7 +224,7 @@ async def vector_ranks(data, rows, consent, *, per_document=False, request=None)
         raise HTTPException(503, "Gemini is not configured. Use BM25.")
 
     async def rank():
-        async with index_lock, httpx.AsyncClient() as client:
+        async with httpx.AsyncClient() as client:
             db = cloud()
             try:
                 return await semantic(db, client, rows, data.question, per_document=per_document)

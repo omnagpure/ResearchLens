@@ -152,7 +152,7 @@ def test_timeout_then_unavailable_recovers_within_generation_deadline(clock):
     def handle(request):
         timeouts.append(request.extensions["timeout"]["read"])
         if len(timeouts) == 1:
-            clock.append(45)
+            clock.append(20)
             raise httpx.ReadTimeout("slow")
         if len(timeouts) == 2:
             clock.append(10)
@@ -161,9 +161,10 @@ def test_timeout_then_unavailable_recovers_within_generation_deadline(clock):
 
     async def run():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
-            assert await gemini.call(client, "model:generateContent", {}) == {"ok": True}
-        assert clock == [45, 1, 10, 7]
-        assert timeouts == [45, 45, 42]
+            result = await gemini.call(client, "model:generateContent", {})
+            assert result == {"ok": True, "fallbackModel": "gemini-3.5-flash-lite"}
+        assert clock == [20, 1, 10, 7]
+        assert timeouts == [20, 20, 7]
 
     asyncio.run(run())
 
@@ -235,6 +236,49 @@ def test_200_passages_and_queries_run_without_artificial_delays(clock):
             await retrieval.semantic(db, client, rows, "second")
         await db.close()
         assert sent == [(0, 64), (0, 64), (0, 64), (0, 8), (0, 1), (0, 1)]
+
+    asyncio.run(run())
+
+
+def test_cold_batches_overlap_and_warm_search_only_embeds_query(clock, monkeypatch):
+    async def run():
+        db = AsyncQdrantClient(":memory:")
+        doc = uuid4()
+        rows = [
+            retrieval.Passage(documentId=doc, page=1, startOffset=i, text="sample")
+            for i in range(200)
+        ]
+        active = peak = queries = batches = lookups = 0
+        overlap = asyncio.Event()
+        retrieve = db.retrieve
+
+        async def count_lookup(*args, **kwargs):
+            nonlocal lookups
+            lookups += 1
+            return await retrieve(*args, **kwargs)
+
+        async def embed(client, texts, query=False):
+            nonlocal active, peak, queries, batches
+            if query:
+                queries += 1
+            else:
+                batches += 1
+                active += 1
+                peak = max(peak, active)
+                if active == 2:
+                    overlap.set()
+                await asyncio.wait_for(overlap.wait(), timeout=2)
+                active -= 1
+            return [[1.0, 0.0] for _ in texts]
+
+        monkeypatch.setattr(gemini, "embed", embed)
+        monkeypatch.setattr(db, "retrieve", count_lookup)
+        try:
+            await retrieval.semantic(db, None, rows, "first")
+            await retrieval.semantic(db, None, rows, "second")
+            assert (peak, batches, queries, lookups) == (2, 4, 2, 2)
+        finally:
+            await db.close()
 
     asyncio.run(run())
 
