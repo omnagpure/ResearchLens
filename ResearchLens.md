@@ -8,7 +8,7 @@
 
 1. The reader uploads multiple PDFs and selects which documents to search.
 2. FastAPI extracts text with PyMuPDF and records page locations for each passage.
-3. A question triggers keyword and semantic search within the selected documents.
+3. Keyword search ranks the selected documents by default. Readers can also choose semantic or hybrid retrieval when cloud search is configured.
 4. Gemini selects supporting sentences for answers. For comparisons, the API builds a cited table from each paper’s evidence and flags gaps or differing study conditions. Readers can request a Gemini review to fill missing details.
 5. Each citation shows the filename, PDF page number and supporting passage. Clicking it opens the original page with the passage highlighted.
 
@@ -17,6 +17,8 @@
 The answer should list each paper’s dataset, evaluation split, metric and result, with a citation for each finding. If the evaluation conditions differ or are missing, explain why a ranking would be misleading.
 
 ## Development phases
+
+These are the original milestones and acceptance criteria. The [progress log](docs/progress.md) records completed checks, and the [README](README.md) describes the current application.
 
 ### Phase 1 — Planning and setup
 

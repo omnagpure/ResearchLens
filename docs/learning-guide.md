@@ -38,9 +38,9 @@ A single ranked list can leave one paper out. For [Q08](../evaluation/questions.
 
 ### Handling timeouts and quota limits
 
-The [Gemini adapter](../backend/app/gemini.py) limits each call to three attempts. After a timeout, network failure or eligible HTTP error, it waits one second before the first retry and two before the second. A longer wait from `Retry-After` or Gemini's `retryDelay` takes precedence. A generation 429 sends the request to the next configured model. For embeddings, a 429 without a wait hint triggers a 62-second delay. An explicit daily or zero quota stops embedding retries.
+The [Gemini adapter](../backend/app/gemini.py) allows up to three attempts per call, up to 20 seconds per attempt and 45 seconds overall. Generation can switch to a configured backup after a timeout or network failure. A rate-limited generation model enters a process-local cooldown based on the provider's wait hint, with a 62-second default and an hour for daily or zero quota.
 
-Each provider attempt has a 45-second timeout. Generation shares a 105-second deadline across all attempts, leaving 15 seconds before the browser's timeout. The stream emits one final result or error. Check that event even when the HTTP status is 200.
+Embedding requests use a single model. On HTTP 429, a missing wait hint or one longer than five seconds returns a quota error immediately. An eligible short retry stays within the same call deadline. The browser can keep serving keyword results. For streamed answers and reviews, read the final result or error event even when the initial HTTP status is 200.
 
 The public API has no per-minute counters. Embedding batches of up to 64 texts run consecutively when Gemini responds successfully. [Retrieval](../backend/app/retrieval.py) looks up existing vectors before embedding, saves each completed batch and stops pending work when the browser disconnects. [Regression tests](../backend/tests/test_gemini.py) use a simulated clock to check timing and resume behavior without contacting providers.
 
