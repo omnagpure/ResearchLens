@@ -48,7 +48,7 @@ export async function markIndexed(ids: string[]) {
     for (const id of ids) {
       indexed.add(id)
       const row = await tx.store.get(id)
-      if (row) await tx.store.put({ ...row, indexed: true })
+      if (row && !row.indexed) await tx.store.put({ ...row, indexed: true })
     }
     await tx.done
   } finally { db.close() }

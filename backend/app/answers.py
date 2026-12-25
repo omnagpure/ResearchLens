@@ -154,8 +154,8 @@ def verify(raw, data, lookup):
     return claims, missing, rejected
 
 
-async def choose(prompt):
-    model = settings().gemini_flash_model
+async def choose(prompt, model=None):
+    model = model or settings().gemini_answer_model
     async with httpx.AsyncClient() as client:
         raw = await gemini.call(client, model + ":generateContent", prompt)
     candidate = raw["candidates"][0]

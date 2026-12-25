@@ -5,8 +5,10 @@ import math
 import re
 import unicodedata
 from collections import Counter
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Literal
 from uuid import UUID, uuid5
+from weakref import WeakValueDictionary
 
 import httpx
 from fastapi import APIRouter, Header, HTTPException, Request
@@ -15,10 +17,24 @@ from qdrant_client import AsyncQdrantClient, models
 
 from . import gemini
 from .config import settings
+from .timing import stage
 
 router = APIRouter()
 # A deletion must finish after any in-flight indexing on this single-process API.
-index_lock = asyncio.Lock()
+collection_lock = asyncio.Lock()
+document_locks = WeakValueDictionary()
+
+
+@asynccontextmanager
+async def lock_documents(documents):
+    async with AsyncExitStack() as stack:
+        with stage("queue"):
+            for doc in sorted(set(documents)):
+                lock = document_locks.setdefault(doc, asyncio.Lock())
+                await stack.enter_async_context(lock)
+        yield
+
+
 COLLECTION = "researchlens_gemini2_768_v1"
 STOP = {
     "a",
@@ -77,8 +93,7 @@ class Passage(Model):
         return str(uuid5(self.documentId, f"{self.page}/{self.startOffset}/{self.text}"))
 
 
-class Search(Question):
-    mode: Literal["keyword", "semantic", "hybrid"]
+class Selection(Model):
     selected: list[UUID] = Field(min_length=1, max_length=5)
     passages: list[Passage] = Field(min_length=1, max_length=2500)
 
@@ -87,6 +102,10 @@ class Search(Question):
         if not rows or sum(len(p.text) for p in rows) > 1_000_000:
             raise HTTPException(422, "Invalid selection or library size.")
         return rows
+
+
+class Search(Question, Selection):
+    mode: Literal["keyword", "semantic", "hybrid"]
 
 
 def terms(text):
@@ -134,9 +153,12 @@ def cloud():
 async def semantic(db, client, rows, question, *, per_document=False):
     by_key = {row.key(): row for row in rows}
     keys = list(by_key)
-    async with index_lock:
+    async with lock_documents(row.documentId for row in rows):
         await ensure_indexed(db, client, by_key, keys)
-    (vector,) = await gemini.embed(client, [question], query=True)
+    if question is None:
+        return
+    with stage("query_embedding"):
+        (vector,) = await gemini.embed(client, [question], query=True)
     if per_document:
         # A global top-k can leave a paper with no candidates even if it
         # contains a relevant result. Reuse one query vector across filters.
@@ -147,7 +169,7 @@ async def semantic(db, client, rows, question, *, per_document=False):
     return await nearest(db, vector, keys)
 
 
-async def ensure_indexed(db, client, by_key, keys):
+async def ensure_collection(db):
     if not await db.collection_exists(COLLECTION):
         await db.create_collection(
             COLLECTION,
@@ -156,23 +178,34 @@ async def ensure_indexed(db, client, by_key, keys):
             ),
         )
         await db.create_payload_index(COLLECTION, "document", models.PayloadSchemaType.KEYWORD)
+
+
+async def ensure_indexed(db, client, by_key, keys):
+    async with collection_lock:
+        with stage("vector_store"):
+            await ensure_collection(db)
     # ID-only lookups are much smaller than embedding requests or vector writes.
     missing = []
     for i in range(0, len(keys), 512):
         chunk = keys[i : i + 512]
-        existing = await db.retrieve(COLLECTION, ids=chunk, with_payload=False, with_vectors=False)
+        with stage("vector_store"):
+            existing = await db.retrieve(
+                COLLECTION, ids=chunk, with_payload=False, with_vectors=False
+            )
         known = {str(point.id) for point in existing}
         missing.extend(key for key in chunk if key not in known)
 
     async def save_batch(batch):
-        vectors = await gemini.embed(client, [by_key[key].text for key in batch])
+        with stage("passage_embeddings"):
+            vectors = await gemini.embed(client, [by_key[key].text for key in batch])
         points = [
             models.PointStruct(
                 id=key, vector=vector, payload={"document": str(by_key[key].documentId)}
             )
             for key, vector in zip(batch, vectors, strict=True)
         ]
-        await db.upsert(COLLECTION, points=points, wait=True)
+        with stage("vector_store"):
+            await db.upsert(COLLECTION, points=points, wait=True)
 
     size = gemini.EMBEDDING_BATCH_SIZE
     for i in range(0, len(missing), 2 * size):
@@ -189,14 +222,15 @@ async def ensure_indexed(db, client, by_key, keys):
 
 
 async def nearest(db, vector, keys):
-    matches = await db.query_points(
-        COLLECTION,
-        query=vector,
-        query_filter=models.Filter(must=[models.HasIdCondition(has_id=keys)]),
-        limit=min(50, len(keys)),
-        with_payload=False,
-        with_vectors=False,
-    )
+    with stage("vector_query"):
+        matches = await db.query_points(
+            COLLECTION,
+            query=vector,
+            query_filter=models.Filter(must=[models.HasIdCondition(has_id=keys)]),
+            limit=min(50, len(keys)),
+            with_payload=False,
+            with_vectors=False,
+        )
     allowed = set(keys)
     return [(str(p.id), p.score) for p in matches.points if str(p.id) in allowed]
 
@@ -227,7 +261,8 @@ async def vector_ranks(data, rows, consent, *, per_document=False, request=None)
         async with httpx.AsyncClient() as client:
             db = cloud()
             try:
-                return await semantic(db, client, rows, data.question, per_document=per_document)
+                question = data.question if isinstance(data, Question) else None
+                return await semantic(db, client, rows, question, per_document=per_document)
             finally:
                 await db.close()
 
@@ -237,6 +272,15 @@ async def vector_ranks(data, rows, consent, *, per_document=False, request=None)
         raise
     except Exception as exc:
         raise HTTPException(502, "Cloud search unavailable. Use BM25.") from exc
+
+
+@router.post("/api/index")
+async def prepare_index(
+    request: Request, data: Selection, x_researchlens_consent: str = Header("")
+):
+    rows = data.eligible()
+    await vector_ranks(data, rows, x_researchlens_consent, request=request)
+    return {"ready": True}
 
 
 @router.post("/api/search")
@@ -265,7 +309,7 @@ class Removal(Model):
 async def forget(data: Removal):
     db = cloud()
     try:
-        async with index_lock:
+        async with lock_documents(data.documents):
             await delete_vectors(db, data)
         return {"removed": True}
     except Exception as exc:

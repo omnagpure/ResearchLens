@@ -182,7 +182,7 @@ def test_review_consent_boundaries_and_stream(monkeypatch):
     assert client.post("/api/compare", json=body, headers=headers).status_code == 503
     monkeypatch.setattr(comparison, "settings", lambda: Settings(gemini_api_key="dummy"))
 
-    async def fake(prompt):
+    async def fake(prompt, model):
         assert a not in str(prompt) and b not in str(prompt)
         content = json.loads(prompt["contents"][0]["parts"][0]["text"])
         assert [p["paper"] for p in content["evidence"]] == [1, 2]

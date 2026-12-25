@@ -5,6 +5,7 @@ import asyncio
 
 from . import answers
 from .comparison import Compare, CompareSearch, gather, make_prompt, report
+from .config import settings
 from .evaluate import corpus
 
 
@@ -24,7 +25,7 @@ async def demo(live=False):
     print(len(answers.compact(prompt).encode()), "prompt bytes", len(allowed), "excerpts")
     result = report(data)
     if live:
-        raw, fallback = await answers.choose(prompt)
+        raw, fallback = await answers.choose(prompt, settings().gemini_flash_model)
         if fallback:
             print("Used fallback model", fallback)
         result = report(data, raw["cells"], allowed)

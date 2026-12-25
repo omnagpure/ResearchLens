@@ -18,6 +18,7 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
   const [result, setResult] = useState<Result>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [timing, setTiming] = useState('')
   const [omitted, setOmitted] = useState(0)
   const active = useRef<AbortController | null>(null)
   useEffect(() => () => active.current?.abort(), [])
@@ -26,6 +27,9 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
     if (active.current || sources.some(p => !scope.includes(p.documentId))) return
     const controller = new AbortController()
     active.current = controller
+    const started = performance.now()
+    let streamStart: number | undefined
+    setTiming('')
     setPending(true)
     setError('')
     setOmitted(0)
@@ -39,7 +43,10 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
         body: JSON.stringify({ question, selected: scope, passages }),
         signal: generationSignal(controller.signal)
       })
-      const outcome = await readAnswer(response, question, sources, setOmitted, claim =>
+      const outcome = await readAnswer(response, question, sources, count => {
+        streamStart = performance.now()
+        setOmitted(count)
+      }, claim =>
         setClaims(previous => [...previous, claim]))
       if (!controller.signal.aborted) setResult(outcome)
     } catch (e) {
@@ -47,6 +54,11 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
       setError(controller.signal.aborted ? 'Stopped waiting for the answer.' :
         e instanceof Error ? e.message : 'No verified answer received.')
     } finally {
+      const end = performance.now()
+      const seconds = (ms: number) => (ms / 1000).toFixed(2) + ' s'
+      setTiming('Total ' + seconds(end - started) + (streamStart === undefined ? '' :
+        ' · Waiting for stream ' + seconds(streamStart - started) +
+        ' · Generation and verification stream ' + seconds(end - streamStart)))
       setPending(false)
       active.current = null
     }
@@ -65,6 +77,7 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
       <p>{question}</p>
       {sources.map((p, i) => <p key={i}><strong>S{i+1} · PDF {numberOf(p.documentId)} · p. {p.page}{p.ocr && ' · OCR'}</strong> {p.text}</p>)}
     </details>
+    {timing && <details><summary>Answer timing</summary><p>{timing}</p></details>}
     <div role="status">
       {pending && <p>Checking the selected evidence…</p>}
       {result?.fallbackModel && <p>Used {result.fallbackModel} as the backup model.</p>}

@@ -1,3 +1,4 @@
+import { PrepareIndex } from './PrepareIndex'
 import { Icon } from './Icons'
 import { AnswerPanel } from './AnswerPanel'
 import { ComparisonPanel } from './ComparisonPanel'
@@ -18,6 +19,7 @@ type Turn = {
   id: number
   question: string
   mode: keyof typeof modes
+  timings?: string
   notice?: string
   hits?: Hit[]
   comparison?: Comparison
@@ -107,15 +109,13 @@ export function Search({ docs, excluded, current, open }: Props) {
     const question = query.trim()
     const turn: Turn = { id: ++sequence.current, question, mode: searchMode }
     setError('')
-    setStage(cloud ? 'Checking cloud search availability…' : 'Ranking passages…')
+    const started = performance.now()
+    setStage(cloud ? 'Preparing cloud search…' : 'Ranking passages…')
     try {
       const rows = selected.flatMap(d => d.readable.flatMap(page => page.passages))
       const passages = comparing ? rows.map(evidence) :
         rows.map(({ documentId, page, startOffset, text }) => ({ documentId, page, startOffset, text }))
       if (cloud) {
-        const status = await api('health', { signal: controller.signal })
-        if (!(await status.json()).vectors) throw Error('Cloud search is not configured. Use Keyword search.')
-        controller.signal.throwIfAborted()
         await markIndexed(scope)
         controller.signal.throwIfAborted()
         setStage('Checking saved vectors, indexing new passages and ranking results…')
@@ -140,6 +140,17 @@ export function Search({ docs, excluded, current, open }: Props) {
       }
       const data = await response.json()
       if (controller.signal.aborted) return
+      if (cloud) {
+        const labels: Record<string, string> = {
+          queue: 'Index queue', vector_store: 'Vector storage', passage_embeddings: 'Passage embedding work',
+          query_embedding: 'Question embedding', vector_query: 'Vector query', headers: 'Backend'
+        }
+        const stages = (response.headers.get('Server-Timing') || '').split(',').flatMap(value => {
+          const match = value.trim().match(/^(\w+);dur=([\d.]+)$/)
+          return match && labels[match[1]] ? [labels[match[1]] + ' ' + (+match[2] / 1000).toFixed(2) + ' s'] : []
+        })
+        turn.timings = ['Total ' + ((performance.now() - started) / 1000).toFixed(2) + ' s', ...stages].join(' · ')
+      }
       if (comparing) {
         const sources = resolveSources(data.sources, rows)
         append({ ...turn, comparison: { sources, report: validateReport(data, scope, sources) } })
@@ -169,13 +180,14 @@ export function Search({ docs, excluded, current, open }: Props) {
           <Icon name="edit" size={15}/>Clear history
         </button>
       </div>
-      {turns.map(({ id, question, mode, hits, comparison, notice }, index) => {
+      {turns.map(({ id, question, mode, hits, comparison, notice, timings }, index) => {
         const latest = index === turns.length - 1
         return <details className={'turn' + (latest ? ' latest' : '')} key={id} open={latest}>
           <summary>
             <small>{comparison ? 'Comparison' : 'Question'} · {modes[mode]}<Icon name="right" size={16}/></small>
             <span>{question}</span>
           </summary>
+          {timings && <details className="rank-details"><summary>Search timing</summary><p>{timings}</p></details>}
           {notice && <p role="status">{notice}</p>}
           {comparison && <ComparisonPanel initial={comparison} docs={selected}
             question={question} open={open} numberOf={numberOf} />}
@@ -242,6 +254,7 @@ export function Search({ docs, excluded, current, open }: Props) {
           ? 'Gemini receives your question and unindexed text. Qdrant Cloud stores vectors and random IDs. Use public, non-sensitive documents only.'
           : 'Keyword search runs without AI.'}</small>
       </form>
+      {!!scope.length && <PrepareIndex documents={selected}/>}
       {!turns.length && !!scope.length && <div className="prompts">
         <small>Try a question</small>
         {(comparing ? comparisons : prompts).map(([icon, q]) =>

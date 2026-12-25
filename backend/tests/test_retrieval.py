@@ -124,3 +124,56 @@ def test_cloud_search_route_filters_before_embedding(monkeypatch, mode):
     assert response.status_code == 200
     assert calls == [["training paper"], ["training"]]
     assert [item["documentId"] for item in response.json()] == [str(b)]
+
+
+def test_prepare_only_indexes_selected_passages_once(monkeypatch):
+    db = AsyncQdrantClient(":memory:")
+    calls = []
+
+    async def embed(client, texts, query=False):
+        calls.append((query, texts))
+        return [[1.0, 0.0] for _ in texts]
+
+    async def keep_open():
+        pass
+
+    monkeypatch.setattr(db, "close", keep_open)
+    monkeypatch.setattr(retrieval, "cloud", lambda: db)
+    monkeypatch.setattr(retrieval, "settings", lambda: Settings(gemini_api_key="test"))
+    monkeypatch.setattr(gemini, "embed", embed)
+    monkeypatch.setattr(gemini, "DIMENSIONS", 2)
+    body = {
+        "selected": [str(a)],
+        "passages": [
+            row(a, "selected").model_dump(mode="json"),
+            row(b, "excluded").model_dump(mode="json"),
+        ],
+    }
+    consent = {"X-ResearchLens-Consent": "embed"}
+    with TestClient(app) as client:
+        assert client.post("/api/index", json=body).status_code == 403
+        for _ in range(2):
+            assert client.post("/api/index", json=body, headers=consent).json() == {"ready": True}
+        response = client.post(
+            "/api/search", json={**body, "mode": "hybrid", "question": "what"}, headers=consent
+        )
+        assert response.status_code == 200
+        assert "query_embedding;dur=" in response.headers["server-timing"]
+        assert "passage_embeddings" not in response.headers["server-timing"]
+    assert calls == [(False, ["selected"]), (True, ["what"])]
+
+
+def test_document_locks_allow_disjoint_work_and_order_conflicting_work():
+    async def run():
+        async def take(documents):
+            async with retrieval.lock_documents(documents):
+                return True
+
+        async with retrieval.lock_documents([a]):
+            waiting = asyncio.create_task(take([a, b]))
+            # Use a third ID since the waiter may already hold b in sorted order.
+            assert await asyncio.wait_for(take([uuid4()]), 1)
+            assert not waiting.done()
+        assert await asyncio.wait_for(waiting, 1)
+
+    asyncio.run(run())

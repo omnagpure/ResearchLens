@@ -66,13 +66,17 @@ FastAPI sends up to 64 texts per batch. It starts the next batch as soon as the 
 
 After downloading the evaluation papers run `uv run python -m app.evaluate` from `backend` to check BM25 against the labelled pages.
 
+After uploading public PDFs, expand **Prepare for hybrid search** and choose **Prepare selected PDFs** to index the selection while reading. Hybrid search reuses completed batches. **Search timing** shows end-to-end and backend durations, queue time, embedding work, and vector storage/query time. Overlapping batch work is summed, so the stages can exceed wall time. **Answer timing** shows the time to the stream start event and the remaining time to receive a verified result.
+
+To repeat the live answer benchmark with the downloaded public evaluation papers, run `uv run python -m app.benchmark_answers` from `backend`. It sends the first five evaluation questions and their BM25-selected excerpts to both configured models, uses Gemini quota, and reports latency and citation counts with model switching disabled.
+
 ## Cited answers
 
-Set `GEMINI_API_KEY` in `backend/.env` and restart the API. BM25 plus **Ask Gemini Flash** works independently of Qdrant. The default generation model is `gemini-3.8-flash`. Confirm that your project has free access to the selected [Flash model](https://ai.google.dev/gemini-api/docs/pricing) before using it. The application does not provision accounts or manage provider billing.
+Set `GEMINI_API_KEY` in `backend/.env` and restart the API. BM25 plus **Ask Gemini Flash** works independently of Qdrant. Cited answers default to `gemini-3.5-flash-lite`. Set `GEMINI_ANSWER_MODEL` to override it. Confirm that your project has free access to the selected [Flash model](https://ai.google.dev/gemini-api/docs/pricing) before using it. The application does not provision accounts or manage provider billing.
 
 Search, expand **Preview the evidence**, then choose **Ask Gemini Flash**. The API sends the question and up to five excerpts to Gemini. The browser receives checked quotations over SSE. Click a citation to open the original passage. Changing the selection clears the answer. Cancelling a request cannot recall data already sent.
 
-For answers and comparison reviews, the server tries `gemini-3.8-flash` first. On a Gemini HTTP 429, it switches to `gemini-3.5-flash-lite`, then `gemini-3.6-flash`, using the same API key and excerpts. The result identifies the backup model when one is used. Set `GEMINI_FALLBACK_MODELS` in `backend/.env` to a comma-separated list of compatible model IDs, or leave the value empty to disable switching. Restart FastAPI after changing settings.
+Comparison reviews use `GEMINI_FLASH_MODEL`, which defaults to `gemini-3.8-flash`. On a Gemini HTTP 429, the server tries the next configured backup, skipping duplicate model IDs and using the same API key and excerpts. The result identifies the backup model when one is used. Set `GEMINI_FALLBACK_MODELS` in `backend/.env` to a comma-separated list of compatible model IDs, or leave the value empty to disable switching. Restart FastAPI after changing settings.
 
 The server skips rate-limited models for Google's suggested wait, or 62 seconds if unspecified. It rechecks daily and zero quotas after an hour. Each API process remembers these cooldowns until expiry or restart. The next request prefers the primary model once its cooldown expires. Switching and transient retries share a maximum of three attempts within 45 seconds. A timed-out generation attempt can switch to a configured backup after 20 seconds. Each attempt can consume quota. Check [your project's limits](https://aistudio.google.com/rate-limit) and [pricing](https://ai.google.dev/gemini-api/docs/pricing) before use. Shared limits may affect all models. Embeddings stay on `gemini-embedding-2`. BM25 and local comparison remain available without Gemini.
 

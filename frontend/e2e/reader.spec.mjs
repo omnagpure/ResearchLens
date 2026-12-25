@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { basename, resolve } from 'node:path'
 import { fixture } from '../tests/fixture.mjs'
 
 export async function upload(page) {
@@ -41,7 +41,7 @@ test('BM25 searches only selected files and opens the matching page', async ({ p
   await expect(result).toContainText('p. 1')
   await expect(result).not.toContainText('sample.pdf')
   await page.getByText('Ranking details', { exact: true }).click()
-  await expect(page.locator('.rank-details p')).toContainText('Keyword')
+  await expect(page.locator('details').filter({ has: page.getByText('Ranking details', { exact: true }) }).last().locator('p')).toContainText('Keyword')
   await result.click()
   await expect(page.locator('.passages [aria-pressed=true]')).toContainText('Local test text')
   await page.getByRole('checkbox').uncheck()
@@ -172,7 +172,9 @@ const papers = ['1706.03762v7', '1810.04805v2', '1907.11692v1']
 test('public Q08 scores link to the correct benchmark tables', async ({ page }) => {
   test.skip(!papers.every(file => existsSync(file)), 'Requires the local evaluation PDFs')
   await page.goto('/')
-  await page.getByLabel('PDF files').setInputFiles(papers)
+  await page.getByLabel('PDF files').setInputFiles(papers.map(file => ({
+    name: basename(file), mimeType: 'application/pdf', buffer: readFileSync(file)
+  })))
   await compare(page, 'Which single model reported higher SQuAD 2.0 test F1, BERT-Large or RoBERTa? Does the comparison isolate the effect of masking?')
   const score = page.locator('.latest .matrix .score')
   await expect(score).toContainText(/Missing.*83\.1.*89\.8/)
@@ -234,7 +236,6 @@ test('keyboard navigation, collapsible panels and dark mode on each visit', asyn
 
 test('embedding quota automatically returns keyword passages for the same question', async ({ page }) => {
   await upload(page)
-  await page.route('**/api/health', route => route.fulfill({ json: { vectors: true } }))
   await page.route('**/api/search', route => route.fulfill({
     status: 429, json: { detail: 'Gemini quota reached.' }
   }), { times: 1 })
@@ -248,7 +249,6 @@ test('embedding quota automatically returns keyword passages for the same questi
 
 test('cancel slow indexing, recover from failure and retry without losing the question', async ({ page }) => {
   await upload(page)
-  await page.route('**/api/health', route => route.fulfill({ json: { vectors: true } }))
   let release
   const gate = new Promise(resolve => { release = resolve })
   await page.route('**/api/search', async route => {
@@ -284,7 +284,9 @@ test('mobile library, verified answer, comparison and reading position', async (
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
-  await page.getByLabel('PDF files').setInputFiles(papers)
+  await page.getByLabel('PDF files').setInputFiles(papers.map(file => ({
+    name: basename(file), mimeType: 'application/pdf', buffer: readFileSync(file)
+  })))
   const nav = page.getByRole('navigation')
   const tab = name => nav.getByRole('button', { name })
   await expect(tab('Find')).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 })
@@ -488,4 +490,23 @@ test('resize the reader and return to the selected result on mobile', async ({ p
   await page.getByRole('button', { name: 'Back to results' }).click()
   await expect(result).toBeFocused()
   await expect(result).toHaveAttribute('aria-current', 'true')
+})
+
+test('prepare selected PDFs with consent before asking a question', async ({ page }) => {
+  const requests = []
+  await page.route('**/api/index', route => {
+    requests.push(route.request())
+    return route.fulfill({ json: { ready: true } })
+  })
+  await upload(page)
+  await page.getByText('Prepare for hybrid search', { exact: true }).click()
+  expect(requests).toHaveLength(0)
+  await page.getByRole('button', { name: 'Prepare selected PDFs' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'ready for hybrid search' })).toBeVisible()
+  expect(requests).toHaveLength(1)
+  expect(requests[0].headers()['x-researchlens-consent']).toBe('embed')
+  const { selected, passages } = requests[0].postDataJSON()
+  expect(selected).toHaveLength(1)
+  expect(passages.length).toBeGreaterThan(0)
+  expect(passages.every(p => p.documentId === selected[0])).toBe(true)
 })

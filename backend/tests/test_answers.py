@@ -47,7 +47,7 @@ def events(response):
 
 def test_model_payload_and_stream(monkeypatch):
     async def fake(client, method, payload):
-        assert method.endswith("-flash:generateContent")
+        assert method == "gemini-3.5-flash-lite:generateContent"
         assert "tools" not in payload and "systemInstruction" in payload
         content = json.loads(payload["contents"][0]["parts"][0]["text"])
         assert doc not in str(payload)

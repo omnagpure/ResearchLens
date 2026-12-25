@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     frontend_origin: str = "http://localhost:5173"
     render: bool = False
 
+    gemini_answer_model: str = "gemini-3.5-flash-lite"
     gemini_flash_model: str = "gemini-3.8-flash"
     gemini_fallback_models: str = "gemini-3.5-flash-lite,gemini-3.6-flash"
     gemini_api_key: SecretStr = SecretStr("")
