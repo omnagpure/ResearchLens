@@ -54,7 +54,7 @@ On desktop, **Expand reader** puts the original PDF beside its extracted passage
 
 The conversation keeps up to ten searches or comparisons in memory. Expand an earlier question to see its evidence. Each question runs independently. Changing the document selection, reloading or choosing **Clear history** clears the conversation. The browser retains saved PDFs and the chosen theme.
 
-Use `/` outside an input to focus the question box, `Enter` to submit, `Esc` to return from evidence and `?` for shortcuts. If a search stalls, select **Cancel** to keep the question, then **Retry** or switch to **Keyword** (BM25).
+Use `/` outside an input to focus the question box, `Enter` to submit, `Shift+Enter` for a new line, `Esc` to return from evidence and `?` for shortcuts. If a search stalls, select **Cancel** to keep the question, then **Retry** or switch to **Keyword** (BM25).
 
 ## Search
 
@@ -66,7 +66,7 @@ FastAPI sends up to 64 texts per batch. It starts the next batch as soon as the 
 
 After downloading the evaluation papers run `uv run python -m app.evaluate` from `backend` to check BM25 against the labelled pages.
 
-After uploading public PDFs, expand **Prepare for hybrid search** and choose **Prepare selected PDFs** to index the selection while reading. Hybrid search reuses completed batches. **Search timing** shows end-to-end and backend durations, queue time, embedding work, and vector storage/query time. Overlapping batch work is summed, so the stages can exceed wall time. **Answer timing** shows the time to the stream start event and the remaining time to receive a verified result.
+After uploading public PDFs, open **Search options**, expand **Prepare for hybrid search** and choose **Prepare selected PDFs** to index the selection while reading. Hybrid search reuses completed batches. **Search timing** shows end-to-end and backend durations, queue time, embedding work, and vector storage/query time. Overlapping batch work is summed, so the stages can exceed wall time. **Answer timing** shows the time to the stream start event and the remaining time to receive a verified result.
 
 To repeat the live answer benchmark with the downloaded public evaluation papers, run `uv run python -m app.benchmark_answers` from `backend`. It sends the first five evaluation questions and their BM25-selected excerpts to both configured models, uses Gemini quota, and reports latency and citation counts with model switching disabled.
 

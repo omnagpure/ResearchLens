@@ -74,7 +74,7 @@ function App() {
   function focusSearch() {
     setReading(false)
     setView('chat')
-    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.composer input')?.focus())
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus())
   }
   function backToResults() {
     setReading(false)
@@ -84,7 +84,7 @@ function App() {
       if (button?.isConnected) {
         button.focus({ preventScroll: true })
         button.scrollIntoView({ block: 'nearest' })
-      } else document.querySelector<HTMLInputElement>('.composer input')?.focus()
+      } else document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
     })
   }
   const selected = ready.find(d => d.documentId === active) ?? ready[0]
@@ -203,6 +203,7 @@ function App() {
       <p className="bar">Focus the question box <kbd>/</kbd></p>
       <p className="bar">Show shortcuts <kbd>?</kbd></p>
       <p className="bar">Submit a question <kbd>Enter</kbd></p>
+      <p className="bar">Start a new line <kbd>Shift+Enter</kbd></p>
       <p className="bar">Leave the reader or close this dialog <kbd>Esc</kbd></p>
       <p className="bar">Move between controls <kbd>Tab</kbd></p>
     </dialog>
@@ -274,7 +275,7 @@ function App() {
                       setLibrary(true)
                       requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('aside .heading button')?.focus())
                     }}><Icon name="panel"/></button>}
-                    <h2><Icon name="search"/>Search &amp; compare</h2>
+                    <h2><Icon name="chat"/>Document chat</h2>
                   </div>
                   {!evidence && <button className="desktop link" onClick={showReader}><Icon name="book"/>Open reader</button>}
                 </div>

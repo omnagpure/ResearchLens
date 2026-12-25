@@ -293,8 +293,6 @@ mark { color: inherit; background: transparent; font-weight: 700; text-decoratio
 .modes button[aria-pressed=true] { color: var(--ink); background: var(--subtle) }
 .question { margin-top: 12px; border: 1px solid var(--electric-line); box-shadow: 0 0 10px var(--electric-halo); padding: 12px; border-radius: 9px; background: var(--bg) }
 .question:focus-within { border-color: var(--focus); box-shadow: 0 0 0 2px var(--electric-halo), 0 0 12px var(--electric-halo) }
-.question input { font-size: 16px; width: 100%; padding: 2px 5px 14px; outline: none }
-.question input::placeholder { color: var(--muted) }
 .question .bar { flex-wrap: wrap }
 .question .bar > button { padding: 8px 12px; min-height: 36px; margin-left: auto; font-size: 13px }
 .modes button { padding: 6px 9px; font-size: 12.5px }
@@ -517,3 +515,76 @@ canvas { width: 100%; display: block }
 .comparison-sources section { padding: 12px 14px; border: 1px solid var(--electric-line); box-shadow: 0 0 8px var(--electric-halo); border-radius: 7px; margin-bottom: 8px }
 .comparison-sources section h3 { margin: 0; overflow-wrap: anywhere }
 .comparison-sources blockquote { margin-top: 10px; border-left: 2px solid var(--edge); padding-left: 12px }
+
+/* Keep the writing area and source links legible alongside the PDF reader. */
+.search {
+  --chat-accent: light-dark(#254b72, #bbd7f5);
+  --chat-tint: light-dark(#edf3f9, #1a2633);
+  --chat-border: light-dark(#cddbe8, #324355);
+}
+.search .starter h2 { text-wrap: balance; margin-bottom: 20px }
+.search .question {
+  border: 1px solid var(--edge);
+  border-radius: 17px;
+  padding: 12px;
+  background: var(--surface);
+  box-shadow: 0 3px 14px #0000000d;
+}
+.search .question:focus-within { border-color: var(--chat-accent); box-shadow: 0 0 0 2px var(--chat-tint) }
+.question textarea {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  max-height: 126px;
+  field-sizing: content;
+  resize: none;
+  background: transparent;
+  padding: 4px 5px 10px;
+  font: 16px/1.5 var(--sans);
+  outline: none;
+}
+.question textarea::placeholder { color: var(--muted) }
+.question .bar { align-items: flex-start }
+.question .bar > button { flex: none; border-radius: 10px; min-height: 38px; padding-inline: 14px }
+.search .question .search-options { margin: 0; flex: 1; min-width: 0 }
+.search-options > summary { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; color: var(--muted); padding-inline: 5px }
+.search-options summary::-webkit-details-marker { display: none }
+.search-options summary em { color: var(--chat-accent); font-style: normal }
+.search-options .modes { flex-wrap: wrap }
+.search-options .rank-details { padding: 6px 5px; overflow-wrap: anywhere }
+.search .prompts { grid-template-columns: repeat(auto-fit,minmax(min(155px,100%),1fr)); gap: 8px; margin-top: 24px }
+.prompts > small { grid-column: 1/-1; margin: 0 }
+.search .prompts button {
+  display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 9px;
+  border: 1px solid var(--line); border-radius: 12px; padding: 13px;
+  background: var(--surface); font-size: 13px; line-height: 1.4;
+}
+.prompts button span { grid-column: 1/-1; grid-row: 2 }
+.prompts button svg:last-child { grid-column: 2; grid-row: 1 }
+.search .prompts button:hover:enabled { border-color: var(--chat-border); background: var(--chat-tint) }
+.search .history { background: var(--surface); gap: 8px }
+.search .turn { padding-block: 15px }
+.search .turn > summary {
+  width: fit-content; max-width: 90%; min-width: min(160px,90%); margin-left: auto;
+  padding: 9px 14px; border: 1px solid var(--chat-border); border-radius: 15px 15px 4px 15px;
+  background: var(--chat-tint); font-size: 15px;
+}
+.search .turn > summary small { color: var(--chat-accent); gap: 15px; font-size: 11px }
+.search .answer { border: none; padding: 0; margin-top: 20px }
+.answer .bar strong > svg { box-sizing: content-box; padding: 6px; border: 1px solid var(--line); border-radius: 9px; color: var(--chat-accent) }
+.search .answer blockquote { margin: 10px 0 0; border: 0; background: transparent; padding: 2px 0 6px }
+.search .answer blockquote p { color: var(--ink); font-size: 16px; line-height: 1.65; margin: 0 0 7px }
+.answer blockquote .link { max-width: 100%; padding: 4px 8px; border: 1px solid var(--chat-border); border-radius: 7px; font-size: 12px; color: var(--chat-accent) }
+.answer-details { display: flex; flex-wrap: wrap; gap: 0 15px }
+.answer-details details[open] { flex-basis: 100% }
+.answer-details summary { font-size: 12px; color: var(--muted) }
+.search .dock { background: var(--surface) }
+.search .composer > small { text-align: left; line-height: 1.45 }
+@container (max-width: 430px) {
+  .search .prompts { grid-template-columns: 1fr }
+  .search .prompts button { display: flex; align-items: center; padding: 9px 12px }
+  .dock .question { padding: 8px 10px; margin-top: 8px }
+  .dock .question textarea { min-height: 36px }
+  .question .bar > button { min-height: 36px }
+  .search .turn > summary { max-width: 94% }
+}

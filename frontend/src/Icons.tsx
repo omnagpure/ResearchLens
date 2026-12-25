@@ -1,4 +1,5 @@
 const paths = {
+  settings: 'M3 7h3m4 0h11M3 17h11m4 0h3M6 4h4v6H6zM14 14h4v6h-4z',
   expand: 'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5',
   shrink: 'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
   highlight: 'm6 14 9-11 6 5-10 10-5-4Zm0 0-3 4h7l1-1M3 21h18',

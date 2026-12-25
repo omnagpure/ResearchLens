@@ -78,7 +78,7 @@ export function Search({ docs, excluded, current, open }: Props) {
   const active = useRef<AbortController | null>(null)
   const sequence = useRef(0)
   const thread = useRef<HTMLDivElement>(null)
-  const input = useRef<HTMLInputElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
   const selected = useMemo(() => docs.filter(d => !excluded.has(d.documentId)), [docs, excluded])
   const scope = selected.map(d => d.documentId)
   const numberOf = (id: string) => docs.findIndex(doc => doc.documentId === id) + 1
@@ -178,7 +178,7 @@ export function Search({ docs, excluded, current, open }: Props) {
 
   return <section aria-label="Passage search" className="search">
     {turns.length > 0 && <div className="thread" ref={thread}>
-      <div className="bar history"><small>Recent questions · {turns.length} / 10</small>
+      <div className="bar history"><small className="row"><Icon name="chat" size={15}/>Conversation · {turns.length}</small>
         <button className="link" disabled={pending} onClick={() => { setTurns([]); setSearchDraft(''); setComparisonDraft(''); setError(''); input.current?.focus() }}>
           <Icon name="edit" size={15}/>Clear history
         </button>
@@ -187,10 +187,9 @@ export function Search({ docs, excluded, current, open }: Props) {
         const latest = index === turns.length - 1
         return <details className={'turn' + (latest ? ' latest' : '')} key={id} open={latest}>
           <summary>
-            <small>{comparison ? 'Comparison' : 'Question'} · {modes[mode]}<Icon name="right" size={16}/></small>
+            <small>{comparison ? 'Comparison' : ask ? 'You' : 'Passage search'}<Icon name="right" size={16}/></small>
             <span>{question}</span>
           </summary>
-          {timings && <details className="rank-details"><summary>Search timing</summary><p>{timings}</p></details>}
           {notice && <p role="status">{notice}</p>}
           {comparison && <ComparisonPanel initial={comparison} docs={selected}
             question={question} open={open} numberOf={numberOf} />}
@@ -215,6 +214,7 @@ export function Search({ docs, excluded, current, open }: Props) {
               {hits.map(({ passage: p, score }, i) => <p key={i}>#{i + 1} · PDF {numberOf(p.documentId)} · p. {p.page} · {modes[mode]} {score.toFixed(4)}</p>)}
             </details>}
           </>}
+          {timings && <details className="rank-details"><summary>Search timing</summary><p>{timings}</p></details>}
         </details>
       })}
     </div>}
@@ -243,15 +243,22 @@ export function Search({ docs, excluded, current, open }: Props) {
         </div>
         {!scope.length ? <small>Select at least one PDF to search.</small> : comparing && scope.length < 2 && <small>Select at least two PDFs to compare.</small>}
         <div className="question">
-          <input ref={input} type="search" placeholder={comparing ? 'Enter a topic to compare…' : asking ? 'Ask about your documents\u2026' : 'Enter a question or keywords…'} aria-label={asking ? 'Ask a question' : comparing ? 'Comparison topic' : 'Search passages'}
+          <textarea ref={input} rows={1} role="searchbox" enterKeyHint="send" placeholder={comparing ? 'Enter a topic to compare…' : asking ? 'Ask about your documents\u2026' : 'Enter a question or keywords…'} aria-label={asking ? 'Ask a question' : comparing ? 'Comparison topic' : 'Search passages'}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                event.currentTarget.form?.requestSubmit()
+              }
+            }}
             maxLength={512} value={query} readOnly={pending} onChange={e => { setError(''); setQuery(e.target.value) }} />
           <div className="bar">
             <details className="search-options">
-              <summary>Search options</summary>
+              <summary><Icon name="settings" size={15}/><span>Search options</span>{cloud && <em>{modes[mode]}</em>}</summary>
               <div className="modes" role="group" aria-label="Search method">{(Object.keys(modes) as (keyof typeof modes)[]).map(key =>
                 <button type="button" disabled={pending} key={key} aria-pressed={key === mode}
                   onClick={() => { setError(''); setMode(key) }}>{modes[key]}</button>
               )}</div>
+              {!!scope.length && <PrepareIndex documents={selected}/>}
             </details>
             {pending ? <Button key="cancel" type="button" variant="outline" onClick={cancel}>Cancel</Button> :
               <Button key="submit" type="submit" disabled={!canSubmit}>
@@ -263,12 +270,11 @@ export function Search({ docs, excluded, current, open }: Props) {
           ? 'Gemini receives your question and unindexed text. Qdrant Cloud stores vectors and random IDs. Use public, non-sensitive documents only.'
           : asking ? '' : 'Keyword search runs without AI.'}{asking && ' Sends your question and up to 5 matching excerpts to Gemini.'}</small>
       </form>
-      {!!scope.length && <PrepareIndex documents={selected}/>}
       {!turns.length && !!scope.length && <div className="prompts">
         <small>Try a question</small>
         {(comparing ? comparisons : prompts).map(([icon, q]) =>
           <button key={q} disabled={pending} onClick={() => { setQuery(q); setError(''); input.current?.focus() }}>
-            <Icon name={icon}/>{q}<Icon name="external" size={15}/>
+            <Icon name={icon} size={17}/><span>{q}</span><Icon name="forward" size={14}/>
           </button>)}
       </div>}
     </div>

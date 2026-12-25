@@ -75,12 +75,6 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
       {pending ? <Button variant="outline" onClick={() => active.current?.abort()}>Cancel answer</Button>
         : error && <Button onClick={ask}>Retry answer</Button>}
     </div>
-    <details>
-      <summary>Preview the evidence</summary>
-      <p>{question}</p>
-      {sources.map((p, i) => <p key={i}><strong>S{i+1} · PDF {numberOf(p.documentId)} · p. {p.page}{p.ocr && ' · OCR'}</strong> {p.text}</p>)}
-    </details>
-    {timing && <details><summary>Answer timing</summary><p>{timing}</p></details>}
     <div role="status">
       {pending && <p>Checking the selected evidence…</p>}
       {result?.fallbackModel && <p>Used {result.fallbackModel} as the backup model.</p>}
@@ -102,6 +96,14 @@ export function AnswerPanel({ question, sources, scope, open, numberOf }: Props)
         {!!result.missing.length && <p>Missing evidence for {result.missing.map(s => '“' + s + '”').join(', ')}.</p>}
         {!!result.rejected && <p className="warning">Some returned material failed verification and was withheld.</p>}
       </>}
+    </div>
+    <div className="answer-details">
+      <details>
+        <summary>Source excerpts</summary>
+        <p>{question}</p>
+        {sources.map((p, i) => <p key={i}><strong>S{i+1} · PDF {numberOf(p.documentId)} · p. {p.page}{p.ocr && ' · OCR'}</strong> {p.text}</p>)}
+      </details>
+      {timing && <details><summary>Answer timing</summary><p>{timing}</p></details>}
     </div>
   </div>
 }
